@@ -94,3 +94,16 @@ cd backend
 npm run simulate
 ```
 Streams batched HTTP telemetry to `POST /api/telemetry` and periodically injects overheat spikes on `turbine-01`.
+
+---
+
+## 4-Week Roadmap & Module Mapping
+
+| Milestone | Backend Deliverable | Frontend Deliverable |
+|---|---|---|
+| **Week 1** | MongoDB 5.0+ Time-Series setup (`backend/src/config/db.js`) & high-speed Express ingestion (`backend/src/routes/telemetryRoutes.js`) | React + React Flow drag-and-drop canvas (`frontend/src/App.jsx`) |
+| **Week 2** | RxJS Dynamic Logic/Stream Compiler (`backend/src/engine/streamCompiler.js`) | Custom Node Library for Data Sources, Math Operations & Action Triggers (`frontend/src/components/nodes/`) |
+| **Mid-Project Review** | 5,000+ writes/sec Time-Series Ingestion Audit (`backend/src/benchmark/ingestionAudit.js`) | Serialized Graph JSON & DAG plan verification (`frontend/src/components/GraphInspector.jsx`) |
+| **Week 3** | Live in-memory RxJS rule execution wired to WebSockets (`backend/src/services/ruleManager.js`, `backend/src/ws/wsServer.js`) | Real-time Recharts telemetry dashboards (`frontend/src/components/LiveDashboard.jsx`) |
+| **Week 4** | Outbound HTTP Webhooks & Mock SMS Alerting (`backend/src/services/alertService.js`, `backend/src/routes/alertRoutes.js`) | Glowing connection wires on live data flow (`frontend/src/components/edges/GlowingEdge.jsx`) |
+
