@@ -107,3 +107,27 @@ Streams batched HTTP telemetry to `POST /api/telemetry` and periodically injects
 | **Week 3** | Live in-memory RxJS rule execution wired to WebSockets (`backend/src/services/ruleManager.js`, `backend/src/ws/wsServer.js`) | Real-time Recharts telemetry dashboards (`frontend/src/components/LiveDashboard.jsx`) |
 | **Week 4** | Outbound HTTP Webhooks & Mock SMS Alerting (`backend/src/services/alertService.js`, `backend/src/routes/alertRoutes.js`) | Glowing connection wires on live data flow (`frontend/src/components/edges/GlowingEdge.jsx`) |
 
+---
+
+## API & WebSocket Reference
+
+### REST Endpoints (`/api`)
+- `GET /api/health` — Backend service health & uptime check.
+- `POST /api/telemetry` — High-throughput telemetry ingestion (single reading or `{ readings: [...] }` batch).
+- `GET /api/telemetry/recent?deviceId=...&limit=...` — Query chronological Time-Series readings.
+- `GET /api/telemetry/stats` — Live ingestion writes/sec, flush latency, and MongoDB `$collStats` storage/compression metrics.
+- `GET /api/rules`, `POST /api/rules`, `PUT /api/rules/:id`, `DELETE /api/rules/:id` — Manage saved visual rule graphs.
+- `POST /api/rules/compile-preview` — Validate a React Flow JSON graph and return its topological RxJS DAG plan.
+- `POST /api/rules/:id/deploy`, `POST /api/rules/:id/stop` — Activate or pause a compiled RxJS pipeline in memory.
+- `GET /api/alerts`, `DELETE /api/alerts` — List or clear persisted SMS/Webhook alert logs.
+- `POST /api/webhooks/test-receiver`, `GET /api/webhooks/test-receiver` — Built-in local webhook sink and delivery inspector.
+- `POST /api/simulator/start`, `POST /api/simulator/stop`, `POST /api/simulator/spike`, `GET /api/simulator/status` — Control the hardware telemetry simulator and inject anomaly spikes.
+
+### WebSocket Stream (`/ws`)
+Broadcasts typed JSON frames `{ type, payload, timestamp }`:
+- `telemetry` — Live per-device sensor metrics for Recharts dashboards.
+- `edge_pulse` — Real-time operator flow events driving glowing wires on the React Flow canvas.
+- `alert` — Instant SMS and HTTP Webhook anomaly notifications.
+- `stats` — Periodic throughput, active pipeline count, and Time-Series storage snapshots.
+
+
