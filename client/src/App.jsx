@@ -160,15 +160,22 @@ function Overview({summary,devices,alerts,chartData,simulator,startSim,stopSim,s
 
 function Devices({devices,search,setSearch,onDelete,onAdd}) {
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('default');
 
   const filtered = devices.filter(d =>
-    (statusFilter === 'all' || d.status === statusFilter) &&
-    [d.name, d.type, d.location, d.id]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase())
-  );
+  (statusFilter === 'all' || d.status === statusFilter) &&
+  [d.name, d.type, d.location, d.id]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(search.trim().toLowerCase())
+);
+
+const sortedDevices = [...filtered].sort((a, b) => {
+  if (sortBy === 'name') return a.name.localeCompare(b.name);
+  if (sortBy === 'status') return a.status === 'online' ? -1 : 1;
+  return 0;
+});
 
   return <section className="panel page-panel">
     <div className="toolbar">
@@ -186,6 +193,12 @@ function Devices({devices,search,setSearch,onDelete,onAdd}) {
           Clear search <X size={14}/>
         </button>
       }
+
+      <select value={sortBy} onChange={e => setSortBy(e.target.value)}>
+      <option value="default">Default order</option>
+      <option value="name">Name A-Z</option>
+      <option value="status">Online first</option>
+      </select>
 
       <div className="filter-tabs">
         {['all','online','offline'].map(status => (
@@ -221,7 +234,7 @@ function Devices({devices,search,setSearch,onDelete,onAdd}) {
           </tr>
         </thead>
         <tbody>
-          {filtered.map(d=><tr key={d.id}>
+          {sortedDevices.map(d=><tr key={d.id}>
             <td>
               <div className="table-device">
                 <div className="device-symbol"><Cpu size={16}/></div>
