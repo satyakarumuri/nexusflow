@@ -32,4 +32,8 @@ export const api = {
   alerts: (q = '') => req(`/api/alerts${q}`),
   ackAlert: (id) => req(`/api/alerts/${id}/ack`, { method: 'POST' }),
   ackAll: () => req('/api/alerts/ack-all', { method: 'POST' }),
+  pipelines: () => req('/api/pipelines'),
+  createPipeline: (pipeline) => req('/api/pipelines', { method: 'POST', body: pipeline }),
+  updatePipeline: (id, pipeline) => req(`/api/pipelines/${id}`, { method: 'PUT', body: pipeline }),
+  deletePipeline: (id) => req(`/api/pipelines/${id}`, { method: 'DELETE' }),
 };

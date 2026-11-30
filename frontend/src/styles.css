@@ -159,3 +159,41 @@ tr.dim { opacity: 0.55; }
   .rule { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+
+/* NexusFlow visual workflow studio */
+.pipeline-page { max-width: 1500px; }
+.pipeline-details { display: grid; grid-template-columns: 1fr 1.5fr; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.workflow-panel { padding: 0; overflow: hidden; }
+.workflow-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.workflow-toolbar > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.workflow-toolbar .hint { font-size: 12px; }
+.workflow-canvas { height: min(64vh, 620px); min-height: 420px; background: #f0f4f7; }
+.workflow-help { padding: 10px 16px 14px; }
+.workflow-node { min-width: 190px; max-width: 230px; padding: 12px 14px; border: 1px solid #9aabb8; border-left: 4px solid #2785a3; border-radius: 8px; background: #fff; color: #172b3a; box-shadow: 0 4px 14px rgba(20, 40, 55, .10); display: flex; flex-direction: column; gap: 5px; }
+.workflow-node strong { font-size: 13px; }
+.workflow-node small { color: #617382; font-size: 11px; line-height: 1.35; }
+.workflow-node-kicker { color: #527184; text-transform: uppercase; letter-spacing: .08em; font-size: 9px; font-weight: 700; }
+.workflow-node.filter { border-left-color: #16866c; }
+.workflow-node.condition { border-left-color: #c18b2b; }
+.workflow-node.alert { border-left-color: #c15d42; }
+.workflow-node.selected { box-shadow: 0 0 0 2px #2785a3, 0 5px 16px rgba(20,40,55,.14); }
+.workflow-node .react-flow__handle { width: 8px; height: 8px; background: #2785a3; border: 1px solid #fff; }
+.pipeline-list { display: grid; gap: 10px; }
+.pipeline-card { display: flex; align-items: center; gap: 14px; }
+.pipeline-card-icon { width: 42px; height: 42px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); display: grid; place-items: center; font-size: 28px; flex: 0 0 auto; }
+.pipeline-card-content { flex: 1; min-width: 0; }
+.pipeline-card-content h2 { margin: 0 0 3px; }
+.pipeline-card-content p { color: var(--muted); }
+.pipeline-meta { margin-top: 5px; color: var(--muted); font-size: 11px; }
+.empty-workflows { min-height: 280px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px; }
+.empty-workflows p { max-width: 480px; color: var(--muted); }
+.empty-workflows-icon { font-size: 42px; color: var(--accent); }
+@media (max-width: 800px) {
+  .pipeline-details { grid-template-columns: 1fr; }
+  .pipeline-card { align-items: flex-start; flex-wrap: wrap; }
+  .pipeline-card .controls { width: 100%; padding-left: 56px; }
+  .workflow-canvas { min-height: 360px; height: 55vh; }
+}

@@ -1,5 +1,5 @@
 {
-  "name": "iot-rules-engine-frontend",
+  "name": "nexusflow-frontend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.12.7",
-    "socket.io-client": "^4.7.5"
+    "socket.io-client": "^4.7.5",
+    "@xyflow/react": "^12.3.6"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
