@@ -161,6 +161,9 @@ function Overview({summary,devices,alerts,chartData,simulator,startSim,stopSim,s
 function Devices({devices,search,setSearch,onDelete,onAdd}) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('default');
+  const onlineCount = devices.filter(d => d.status === 'online').length;
+  const offlineCount = devices.filter(d => d.status === 'offline').length;
+  const totalCount = devices.length;
 
   const filtered = devices.filter(d =>
   (statusFilter === 'all' || d.status === statusFilter) &&
@@ -178,6 +181,22 @@ const sortedDevices = [...filtered].sort((a, b) => {
 });
 
   return <section className="panel page-panel">
+        <div className="device-summary">
+      <div className="summary-card">
+        <span>Online Devices</span>
+        <h3>{onlineCount}</h3>
+      </div>
+
+      <div className="summary-card">
+        <span>Offline Devices</span>
+        <h3>{offlineCount}</h3>
+      </div>
+
+      <div className="summary-card">
+        <span>Total Devices</span>
+        <h3>{totalCount}</h3>
+      </div>
+    </div>
     <div className="toolbar">
       <div className="search-box">
         <Search size={16}/>
@@ -292,10 +311,84 @@ const sortedDevices = [...filtered].sort((a, b) => {
   </section>;
 }
 
+
 function Telemetry({telemetry,devices}) {
   const [metric,setMetric]=useState('all');
+
+  const temperatureCount = telemetry.filter(t => t.metric === 'temperature').length;
+  const humidityCount = telemetry.filter(t => t.metric === 'humidity').length;
+  const airQualityCount = telemetry.filter(t => t.metric === 'air_quality').length;
+
   const filtered=telemetry.filter(t=>metric==='all'||t.metric===metric).slice().reverse();
-  return <section className="panel page-panel"><div className="toolbar"><div className="filter-tabs">{['all','temperature','humidity','air_quality'].map(m=><button className={metric===m?'selected':''} onClick={()=>setMetric(m)} key={m}>{m==='all'?'All metrics':metricLabels[m]}</button>)}</div><span className="muted-count">{filtered.length} readings</span></div><div className="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>DEVICE</th><th>METRIC</th><th>VALUE</th></tr></thead><tbody>{filtered.map(t=><tr key={t.id}><td>{new Date(t.recordedAt||t.recorded_at).toLocaleString()}</td><td>{devices.find(d=>d.id===t.deviceId||d.id===t.device_id)?.name||t.deviceId||t.device_id}</td><td><span className="metric-chip">{metricLabels[t.metric]||t.metric}</span></td><td><b>{t.value} {t.unit}</b></td></tr>)}</tbody></table></div>{!filtered.length&&<div className="empty-state"><Activity size={28}/><b>No telemetry readings</b><span>Start the simulator to populate the telemetry stream.</span></div>}</section>;
+
+  return <section className="panel page-panel">
+
+    <div className="device-summary">
+      <div className="summary-card">
+        <span>Temperature</span>
+        <h3>{temperatureCount}</h3>
+      </div>
+
+      <div className="summary-card">
+        <span>Humidity</span>
+        <h3>{humidityCount}</h3>
+      </div>
+
+      <div className="summary-card">
+        <span>Air Quality</span>
+        <h3>{airQualityCount}</h3>
+      </div>
+
+      <div className="summary-card">
+        <span>Total Readings</span>
+        <h3>{telemetry.length}</h3>
+      </div>
+    </div>
+
+    <div className="toolbar">
+      <div className="filter-tabs">
+        {['all','temperature','humidity','air_quality'].map(m=>
+          <button
+            className={metric===m?'selected':''}
+            onClick={()=>setMetric(m)}
+            key={m}
+          >
+            {m==='all'?'All metrics':metricLabels[m]}
+          </button>
+        )}
+      </div>
+      <span className="muted-count">{filtered.length} readings</span>
+    </div>
+
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>TIMESTAMP</th>
+            <th>DEVICE</th>
+            <th>METRIC</th>
+            <th>VALUE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filtered.map(t=><tr key={t.id}>
+            <td>{new Date(t.recordedAt||t.recorded_at).toLocaleString()}</td>
+            <td>{devices.find(d=>d.id===t.deviceId||d.id===t.device_id)?.name||t.deviceId||t.device_id}</td>
+            <td><span className="metric-chip">{metricLabels[t.metric]||t.metric}</span></td>
+            <td><b>{t.value} {t.unit}</b></td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+
+    {!filtered.length&&
+      <div className="empty-state">
+        <Activity size={28}/>
+        <b>No telemetry readings</b>
+        <span>Start the simulator to populate the telemetry stream.</span>
+      </div>
+    }
+  </section>;
 }
 
 function Rules({rules,onToggle,onDelete}) {
