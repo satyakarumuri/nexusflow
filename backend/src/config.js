@@ -4,7 +4,7 @@ const num = (v, d) => (v !== undefined && v !== '' && !Number.isNaN(Number(v)) ?
 
 module.exports = {
   port: num(process.env.PORT, 4000),
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/iot_rules',
+  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/nexusflow',
   corsOrigin: process.env.CORS_ORIGIN || '*',
   ingestApiKey: process.env.INGEST_API_KEY || '',
   retentionDays: num(process.env.TELEMETRY_RETENTION_DAYS, 30),

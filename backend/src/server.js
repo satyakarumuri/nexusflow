@@ -69,6 +69,7 @@ async function main() {
   app.use('/api/telemetry', require('./routes/telemetry')(ingest));
   app.use('/api/rules', require('./routes/rules')(engine, refreshRules));
   app.use('/api/alerts', require('./routes/alerts'));
+  app.use('/api/pipelines', require('./routes/pipelines'));
   app.use('/api', require('./routes/devices'));
 
   // eslint-disable-next-line no-unused-vars

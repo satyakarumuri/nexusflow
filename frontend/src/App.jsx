@@ -3,10 +3,12 @@ import { useLive } from './hooks.js';
 import Dashboard from './components/Dashboard.jsx';
 import RulesPage from './components/RulesPage.jsx';
 import AlertsPage from './components/AlertsPage.jsx';
+import PipelinesPage from './components/PipelinesPage.jsx';
 import { api } from './api.js';
 
 const TABS = [
   ['dashboard', 'Live monitor'],
+  ['pipelines', 'Workflow studio'],
   ['rules', 'Rules'],
   ['alerts', 'Alerts'],
 ];
@@ -31,8 +33,8 @@ export default function App() {
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
           <div>
-            <div className="brand-name">Rulebook</div>
-            <div className="brand-sub">IoT rules engine</div>
+            <div className="brand-name">NexusFlow</div>
+            <div className="brand-sub">Visual IoT platform</div>
           </div>
         </div>
         <nav>
@@ -49,6 +51,7 @@ export default function App() {
       </aside>
       <main className="main">
         {tab === 'dashboard' && <Dashboard live={live} onAck={ackAlert} />}
+        {tab === 'pipelines' && <PipelinesPage />}
         {tab === 'rules' && <RulesPage devices={live.devices} />}
         {tab === 'alerts' && <AlertsPage alerts={live.alerts} onAck={ackAlert} onAckAll={ackAll} />}
       </main>
