@@ -23,6 +23,7 @@ function App() {
   const [simulator,setSimulator] = useState(false);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState('');
   const [toast,setToast] = useState('');
   const [search,setSearch] = useState('');
   const [showDevice,setShowDevice] = useState(false);
@@ -40,6 +41,7 @@ function App() {
       setSummary(s.data); setDevices(d.data); setTelemetry(t.data);
       setRules(r.data); setAlerts(a.data); setSimulator(s.data.simulator);
       setError('');
+      setLastUpdated(new Date().toLocaleTimeString());
     } catch {
       setError('Cannot connect to the NexusFlow API. Start the backend server and refresh.');
     } finally { setLoading(false); }
@@ -114,7 +116,13 @@ function App() {
       <header className="topbar"><div className="top-left"><button className="mobile-menu icon-btn" onClick={()=>setMobileNav(true)}><Menu/></button><div className="crumb">Workspace <span>/</span> <b>{page}</b></div></div><div className="top-actions"><div className="system-status"><span className="status-dot"/> All systems operational</div><button className="icon-btn notification-btn" onClick={()=>setPage('Alerts')}><Bell size={18}/>{summary.activeAlerts>0&&<i/>}</button><div className="top-avatar">H</div></div></header>
       <div className="content">
         {error&&<div className="error-banner"><WifiOff size={17}/>{error}<button onClick={loadAll}>Retry</button></div>}
-        <div className="page-heading"><div><div className="eyebrow">MONITORING CENTER <span>â€¢</span> LIVE WORKSPACE</div><h1>{page==='Overview'?'Good morning, Harika':page}</h1><p>{page==='Overview'?'Hereâ€™s whatâ€™s happening across your connected environment.':page==='Devices'?'Manage and monitor your connected IoT endpoints.':page==='Telemetry'?'Explore sensor readings collected from your devices.':page==='Rules'?'Define conditions that automatically generate alerts.':'Review and acknowledge events from your rule engine.'}</p></div><div className="heading-actions"><button className="btn btn-light" onClick={loadAll}><RefreshCw size={16}/> Refresh</button>{page==='Devices'&&<button className="btn btn-primary" onClick={()=>setShowDevice(true)}><Plus size={17}/> Add device</button>}{page==='Rules'&&<button className="btn btn-primary" onClick={()=>setShowRule(true)}><Plus size={17}/> Create rule</button>}</div></div>
+        <div className="page-heading"><div><div className="eyebrow">MONITORING CENTER <span>â€¢</span> LIVE WORKSPACE</div><h1>{page==='Overview'?'Good morning, Harika':page}</h1><p>{page==='Overview'?'Hereâ€™s whatâ€™s happening across your connected environment.':page==='Devices'?'Manage and monitor your connected IoT endpoints.':page==='Telemetry'?'Explore sensor readings collected from your devices.':page==='Rules'?'Define conditions that automatically generate alerts.':'Review and acknowledge events from your rule engine.'}</p></div><div className="heading-actions">
+  <span className="muted-count">
+    {lastUpdated ? `Last updated: ${lastUpdated}` : 'Not refreshed yet'}
+  </span>
+  <button className="btn btn-light" onClick={loadAll}>
+    <RefreshCw size={16}/> Refresh
+  </button>{page==='Devices'&&<button className="btn btn-primary" onClick={()=>setShowDevice(true)}><Plus size={17}/> Add device</button>}{page==='Rules'&&<button className="btn btn-primary" onClick={()=>setShowRule(true)}><Plus size={17}/> Create rule</button>}</div></div>
 
         {page==='Overview'&&<Overview summary={summary} devices={devices} alerts={alerts} chartData={chartData} simulator={simulator} startSim={startSim} stopSim={stopSim} setPage={setPage} loading={loading}/>}
         {page==='Devices'&&<Devices devices={devices} search={search} setSearch={setSearch} onDelete={deleteDevice} onAdd={()=>setShowDevice(true)}/>}
