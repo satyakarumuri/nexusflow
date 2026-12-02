@@ -388,14 +388,32 @@ function Telemetry({telemetry,devices}) {
         </tbody>
       </table>
     </div>
-
-    {!filtered.length&&
+  
+    {!filtered.length && (
       <div className="empty-state">
         <Activity size={28}/>
-        <b>No telemetry readings</b>
-        <span>Start the simulator to populate the telemetry stream.</span>
+        <b>
+          {metric === 'all'
+            ? 'No telemetry readings'
+            : `No ${metricLabels[metric]} readings found`}
+        </b>
+        <span>
+          {metric === 'all'
+            ? 'Start the simulator to populate the telemetry stream.'
+            : 'Try another metric or view all telemetry readings.'}
+        </span>
+
+        {metric !== 'all' && (
+          <button
+            className="btn btn-light"
+            onClick={() => setMetric('all')}
+          >
+            View all metrics
+          </button>
+        )}
       </div>
-    }
+    )}
+    
   </section>;
 }
 
