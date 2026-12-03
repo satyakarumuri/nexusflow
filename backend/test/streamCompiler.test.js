@@ -165,3 +165,62 @@ test('rejects cyclic graphs during validation', () => {
 
   assert.throws(() => validateAndAnalyzeGraph(cyclicGraph), /Cycle detected/);
 });
+
+test('supports multi-input LogicGate OR firing on any matching upstream stream', () => {
+  const telemetry$ = new Subject();
+  const triggeredMetrics = [];
+
+  const graph = {
+    nodes: [
+      { id: 's-temp', type: 'sensorSource', data: { deviceId: 'turbine-01', metric: 'temperature' } },
+      { id: 's-press', type: 'sensorSource', data: { deviceId: 'turbine-01', metric: 'pressure' } },
+      { id: 't-temp', type: 'threshold', data: { operator: '>', thresholdValue: 85, cooldownMs: 0 } },
+      { id: 't-press', type: 'threshold', data: { operator: '>', thresholdValue: 150, cooldownMs: 0 } },
+      { id: 'gate-or', type: 'logicGate', data: { gateType: 'OR' } },
+      { id: 'sms', type: 'smsAlert', data: { cooldownMs: 0 } }
+    ],
+    edges: [
+      { id: 'e1', source: 's-temp', target: 't-temp' },
+      { id: 'e2', source: 's-press', target: 't-press' },
+      { id: 'e3', source: 't-temp', target: 'gate-or' },
+      { id: 'e4', source: 't-press', target: 'gate-or' },
+      { id: 'e5', source: 'gate-or', target: 'sms' }
+    ]
+  };
+
+  const compiled = compileRuleGraph({
+    ruleId: 'test-rule-or',
+    graph,
+    telemetry$,
+    onAction: (_, packet) => triggeredMetrics.push(packet.metric)
+  });
+
+  telemetry$.next(makeReading('turbine-01', 'pressure', 160));
+  telemetry$.next(makeReading('turbine-01', 'temperature', 90));
+  assert.deepEqual(triggeredMetrics, ['pressure', 'temperature']);
+
+  compiled.dispose();
+});
+
+test('rejects graphs missing a Sensor Data Source or connected Action Trigger', () => {
+  assert.throws(
+    () =>
+      validateAndAnalyzeGraph({
+        nodes: [{ id: 'a1', type: 'smsAlert', data: {} }],
+        edges: []
+      }),
+    /Sensor Data Source/
+  );
+
+  assert.throws(
+    () =>
+      validateAndAnalyzeGraph({
+        nodes: [
+          { id: 's1', type: 'sensorSource', data: {} },
+          { id: 'a1', type: 'smsAlert', data: {} }
+        ],
+        edges: []
+      }),
+    /connected downstream/
+  );
+});
