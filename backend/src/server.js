@@ -1,5 +1,8 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 
@@ -41,6 +44,33 @@ app.use('/api/rules', ruleRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/webhooks', webhookRouter);
 app.use('/api/simulator', simulatorRoutes);
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+
+if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
+      return next();
+    }
+    return res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res
+      .status(200)
+      .type('html')
+      .send(
+        `<!doctype html><html><body style="font-family:sans-serif;background:#090d16;color:#eef4ff;padding:32px">
+          <h2>NexusFlow Backend Running (Port ${PORT})</h2>
+          <p>API is active at <code>/api/health</code>. Open the React UI at
+          <a href="http://localhost:5173" style="color:#22d3ee">http://localhost:5173</a>
+          (start it with <code>npm run dev:frontend</code>).</p>
+        </body></html>`
+      );
+  });
+}
 
 const httpServer = http.createServer(app);
 let statsTickTimer = null;
