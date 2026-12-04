@@ -322,12 +322,36 @@ const sortedDevices = [...filtered].sort((a, b) => {
 
 function Telemetry({telemetry,devices}) {
   const [metric,setMetric]=useState('all');
+  const [sortBy,setSortBy]=useState('newest');
 
   const temperatureCount = telemetry.filter(t => t.metric === 'temperature').length;
   const humidityCount = telemetry.filter(t => t.metric === 'humidity').length;
   const airQualityCount = telemetry.filter(t => t.metric === 'air_quality').length;
 
-  const filtered=telemetry.filter(t=>metric==='all'||t.metric===metric).slice().reverse();
+  const filtered = telemetry
+  .filter(t => metric === 'all' || t.metric === metric)
+  .slice()
+  .sort((a, b) => {
+    if (sortBy === 'newest') {
+      return new Date(b.recordedAt || b.recorded_at) -
+             new Date(a.recordedAt || a.recorded_at);
+    }
+
+    if (sortBy === 'oldest') {
+      return new Date(a.recordedAt || a.recorded_at) -
+             new Date(b.recordedAt || b.recorded_at);
+    }
+
+    if (sortBy === 'highest') {
+      return Number(b.value) - Number(a.value);
+    }
+
+    if (sortBy === 'lowest') {
+      return Number(a.value) - Number(b.value);
+    }
+
+    return 0;
+  });
 
   return <section className="panel page-panel">
 
@@ -365,7 +389,21 @@ function Telemetry({telemetry,devices}) {
           </button>
         )}
       </div>
-      <span className="muted-count">{filtered.length} readings</span>
+      <div className="toolbar-actions">
+  <select
+    value={sortBy}
+    onChange={e => setSortBy(e.target.value)}
+  >
+    <option value="newest">Newest First</option>
+    <option value="oldest">Oldest First</option>
+    <option value="highest">Highest Value</option>
+    <option value="lowest">Lowest Value</option>
+  </select>
+
+  <span className="muted-count">
+    {filtered.length} readings
+  </span>
+</div>
     </div>
 
     <div className="table-wrap">
