@@ -1,18 +1,18 @@
 :root {
-  --bg-app: #090d16;
-  --bg-panel: #0f1624;
-  --bg-elevated: #151f32;
-  --bg-input: #0b111d;
-  --border-subtle: #1f2b42;
-  --border-strong: #2e4063;
-  --text-primary: #eef4ff;
-  --text-secondary: #98a9c7;
-  --text-muted: #627391;
-  --accent-cyan: #22d3ee;
-  --accent-emerald: #10b981;
-  --accent-amber: #f59e0b;
-  --accent-rose: #f43f5e;
-  --accent-violet: #8b5cf6;
+  --bg-app: #f1f5f9;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-input: #ffffff;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent-cyan: #0891b2;
+  --accent-emerald: #059669;
+  --accent-amber: #d97706;
+  --accent-rose: #e11d48;
+  --accent-violet: #7c3aed;
 }
 
 * {
@@ -36,7 +36,7 @@ body,
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Custom React Flow Dark Overrides */
+/* Custom React Flow Light Overrides */
 .react-flow__background {
   background-color: var(--bg-app);
 }
@@ -46,7 +46,7 @@ body,
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 .react-flow__controls-button {
@@ -64,19 +64,20 @@ body,
   background: var(--bg-panel) !important;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 .react-flow__handle {
   width: 11px;
   height: 11px;
-  border: 2px solid var(--bg-app);
+  border: 2px solid var(--bg-panel);
   background: var(--accent-cyan);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .react-flow__handle:hover {
   transform: scale(1.3);
-  box-shadow: 0 0 10px var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(8, 145, 178, 0.55);
 }
 
 /* Node Styling */
@@ -85,18 +86,18 @@ body,
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .nf-node.selected {
   border-color: var(--accent-cyan);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25), 0 12px 32px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.2), 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 
 .nf-node.pulsing {
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.45), 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 18px rgba(8, 145, 178, 0.35), 0 6px 20px rgba(15, 23, 42, 0.1);
 }
 
 .nf-node-header {
@@ -108,7 +109,7 @@ body,
   font-weight: 600;
   letter-spacing: 0.02em;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.02);
+  background: #f8fafc;
 }
 
 .nf-node-body {
@@ -137,7 +138,7 @@ body,
 .nf-field textarea {
   width: 100%;
   background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   color: var(--text-primary);
   font-size: 12px;
@@ -157,7 +158,7 @@ body,
   align-items: center;
   gap: 6px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
+  background: var(--bg-panel);
   color: var(--text-primary);
   padding: 6px 12px;
   border-radius: 7px;
@@ -168,8 +169,8 @@ body,
 }
 
 .nf-btn:hover:not(:disabled) {
-  background: #1d2b44;
-  border-color: #3f5785;
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .nf-btn:disabled {
@@ -179,32 +180,33 @@ body,
 
 .nf-btn-primary {
   background: linear-gradient(135deg, #0891b2, #0284c7);
-  border-color: #22d3ee;
+  border-color: #0891b2;
   color: #ffffff;
 }
 
 .nf-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #06b6d4, #0ea5e9);
+  background: linear-gradient(135deg, #0e7490, #0369a1);
+  border-color: #0e7490;
 }
 
 .nf-btn-danger {
-  background: rgba(244, 63, 94, 0.14);
-  border-color: rgba(244, 63, 94, 0.5);
-  color: #fda4af;
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
 }
 
 .nf-btn-danger:hover:not(:disabled) {
-  background: rgba(244, 63, 94, 0.25);
+  background: #ffe4e6;
 }
 
 .nf-btn-amber {
-  background: rgba(245, 158, 11, 0.16);
-  border-color: rgba(245, 158, 11, 0.55);
-  color: #fcd34d;
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
 }
 
 .nf-btn-amber:hover:not(:disabled) {
-  background: rgba(245, 158, 11, 0.28);
+  background: #fef3c7;
 }
 
 /* Glowing Wire Animation */

@@ -21,12 +21,12 @@ class ErrorBoundary extends Component {
           style={{
             minHeight: '100vh',
             padding: 24,
-            background: '#090d16',
-            color: '#fda4af',
+            background: '#f1f5f9',
+            color: '#be123c',
             fontFamily: 'monospace'
           }}
         >
-          <h2 style={{ color: '#eef4ff', marginTop: 0 }}>NexusFlow UI Error</h2>
+          <h2 style={{ color: '#0f172a', marginTop: 0 }}>NexusFlow UI Error</h2>
           <pre style={{ whiteSpace: 'pre-wrap' }}>{String(this.state.error?.stack || this.state.error)}</pre>
         </div>
       );

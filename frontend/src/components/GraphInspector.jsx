@@ -41,7 +41,7 @@ export function GraphInspector({ open, onClose, ruleName, nodes, edges }) {
         position: 'fixed',
         inset: 0,
         zIndex: 50,
-        background: 'rgba(4, 7, 13, 0.78)',
+        background: 'rgba(15, 23, 42, 0.45)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -55,6 +55,7 @@ export function GraphInspector({ open, onClose, ruleName, nodes, edges }) {
           background: 'var(--bg-panel)',
           border: '1px solid var(--border-strong)',
           borderRadius: 12,
+          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -83,21 +84,17 @@ export function GraphInspector({ open, onClose, ruleName, nodes, edges }) {
             style={{
               padding: 12,
               borderRadius: 8,
-              background: compileResult?.valid
-                ? 'rgba(16, 185, 129, 0.12)'
-                : 'rgba(244, 63, 94, 0.12)',
-              border: `1px solid ${
-                compileResult?.valid ? 'rgba(16, 185, 129, 0.4)' : 'rgba(244, 63, 94, 0.4)'
-              }`,
+              background: compileResult?.valid ? '#ecfdf5' : '#fff1f2',
+              border: `1px solid ${compileResult?.valid ? '#6ee7b7' : '#fda4af'}`,
               display: 'flex',
               alignItems: 'flex-start',
               gap: 10
             }}
           >
             {compileResult?.valid ? (
-              <CheckCircle2 size={18} color="#34d399" style={{ flexShrink: 0, marginTop: 2 }} />
+              <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 2 }} />
             ) : (
-              <AlertTriangle size={18} color="#fb7185" style={{ flexShrink: 0, marginTop: 2 }} />
+              <AlertTriangle size={18} color="#e11d48" style={{ flexShrink: 0, marginTop: 2 }} />
             )}
             <div style={{ fontSize: 12 }}>
               {loading ? (
@@ -105,7 +102,7 @@ export function GraphInspector({ open, onClose, ruleName, nodes, edges }) {
               ) : compileResult?.valid ? (
                 <div>
                   <strong>Valid RxJS DAG Plan:</strong> Topological execution order{' '}
-                  <span className="mono" style={{ color: '#67e8f9' }}>
+                  <span className="mono" style={{ color: '#0e7490' }}>
                     {compileResult.topoOrder?.join(' → ')}
                   </span>
                 </div>
@@ -127,10 +124,10 @@ export function GraphInspector({ open, onClose, ruleName, nodes, edges }) {
                 margin: 0,
                 padding: 14,
                 borderRadius: 8,
-                background: 'var(--bg-input)',
+                background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-subtle)',
                 fontSize: 11,
-                color: '#a5f3fc',
+                color: '#0f172a',
                 overflowX: 'auto',
                 maxHeight: '48vh'
               }}

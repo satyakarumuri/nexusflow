@@ -202,25 +202,26 @@ export function LiveDashboard({
                   <stop offset="95%" stopColor={metricInfo.color} stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1f2b42" />
-              <XAxis dataKey="time" stroke="#627391" tick={{ fontSize: 11 }} minTickGap={24} />
-              <YAxis stroke="#627391" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="time" stroke="#64748b" tick={{ fontSize: 11 }} minTickGap={24} />
+              <YAxis stroke="#64748b" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0b111d',
-                  border: '1px solid #2e4063',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbd5e1',
                   borderRadius: 8,
-                  fontSize: 12
+                  fontSize: 12,
+                  color: '#0f172a'
                 }}
               />
               {metricInfo.warnLine !== null && (
                 <ReferenceLine
                   y={metricInfo.warnLine}
-                  stroke="#f43f5e"
+                  stroke="#e11d48"
                   strokeDasharray="4 4"
                   label={{
                     value: `Threshold ${metricInfo.warnLine}`,
-                    fill: '#fda4af',
+                    fill: '#be123c',
                     fontSize: 11,
                     position: 'insideTopRight'
                   }}

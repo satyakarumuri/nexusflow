@@ -92,7 +92,7 @@ export function AlertFeed({ alerts, onClear }) {
                   }}
                 >
                   <span>To: {alert.recipient}</span>
-                  <span style={{ color: alert.delivery?.status === 'failed' ? '#fb7185' : '#34d399' }}>
+                  <span style={{ color: alert.delivery?.status === 'failed' ? '#e11d48' : '#059669' }}>
                     {alert.delivery?.status || 'delivered'}
                   </span>
                 </div>

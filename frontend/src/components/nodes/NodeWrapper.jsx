@@ -39,9 +39,9 @@ export function NodeWrapper({
                 fontSize: 10,
                 padding: '2px 6px',
                 borderRadius: 999,
-                background: 'rgba(34, 211, 238, 0.14)',
-                color: '#67e8f9',
-                border: '1px solid rgba(34, 211, 238, 0.35)'
+                background: '#ecfeff',
+                color: '#0e7490',
+                border: '1px solid #67e8f9'
               }}
             >
               {badge}

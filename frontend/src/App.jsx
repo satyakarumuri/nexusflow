@@ -565,11 +565,11 @@ function NexusFlowWorkspace() {
               fontSize: 11,
               padding: '4px 9px',
               borderRadius: 999,
-              background: connected ? 'rgba(16, 185, 129, 0.14)' : 'rgba(244, 63, 94, 0.14)',
+              background: connected ? '#ecfdf5' : '#fff1f2',
               border: `1px solid ${
-                connected ? 'rgba(16, 185, 129, 0.4)' : 'rgba(244, 63, 94, 0.4)'
+                connected ? '#6ee7b7' : '#fda4af'
               }`,
-              color: connected ? '#34d399' : '#fda4af'
+              color: connected ? '#047857' : '#be123c'
             }}
           >
             {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
@@ -587,17 +587,17 @@ function NexusFlowWorkspace() {
             fontWeight: 500,
             background:
               banner.type === 'error'
-                ? 'rgba(244, 63, 94, 0.18)'
+                ? '#fff1f2'
                 : banner.type === 'success'
-                ? 'rgba(16, 185, 129, 0.18)'
-                : 'rgba(34, 211, 238, 0.16)',
+                ? '#ecfdf5'
+                : '#ecfeff',
             borderBottom: '1px solid var(--border-subtle)',
             color:
               banner.type === 'error'
-                ? '#fda4af'
+                ? '#be123c'
                 : banner.type === 'success'
-                ? '#6ee7b7'
-                : '#a5f3fc',
+                ? '#047857'
+                : '#0e7490',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
@@ -632,11 +632,11 @@ function NexusFlowWorkspace() {
                 onDrop={onDrop}
                 onDragOver={onDragOver}
                 fitView
-                colorMode="dark"
+                colorMode="light"
               >
-                <Background gap={18} size={1} color="#1a2438" />
+                <Background gap={18} size={1} color="#cbd5e1" />
                 <Controls />
-                <MiniMap nodeColor="#22d3ee" maskColor="rgba(9, 13, 22, 0.72)" />
+                <MiniMap nodeColor="#0891b2" maskColor="rgba(241, 245, 249, 0.72)" />
               </ReactFlow>
 
               {/* Quick Floating Simulator Controls when in Builder-only view */}

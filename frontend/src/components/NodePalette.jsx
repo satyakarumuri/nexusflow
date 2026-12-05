@@ -72,7 +72,7 @@ export function NodePalette({ onAddNode, onLoadPreset }) {
                   title="Add node to canvas"
                   onClick={() => onAddNode(item)}
                   style={{
-                    background: 'rgba(255,255,255,0.05)',
+                    background: 'var(--bg-panel)',
                     border: '1px solid var(--border-strong)',
                     color: 'var(--text-secondary)',
                     borderRadius: 6,

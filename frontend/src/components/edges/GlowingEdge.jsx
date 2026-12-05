@@ -26,7 +26,7 @@ export function GlowingEdge({
   });
 
   const isGlowing = Boolean(data?.glowing);
-  const strokeColor = isGlowing ? '#22d3ee' : selected ? '#60a5fa' : '#33486e';
+  const strokeColor = isGlowing ? '#0891b2' : selected ? '#2563eb' : '#94a3b8';
 
   return (
     <>
@@ -34,7 +34,7 @@ export function GlowingEdge({
         <path
           d={edgePath}
           fill="none"
-          stroke="rgba(34, 211, 238, 0.35)"
+          stroke="rgba(6, 182, 212, 0.35)"
           strokeWidth={10}
           style={{ filter: 'blur(4px)', pointerEvents: 'none' }}
         />
@@ -58,10 +58,10 @@ export function GlowingEdge({
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-              background: 'rgba(8, 47, 73, 0.92)',
-              color: '#67e8f9',
-              border: '1px solid rgba(34, 211, 238, 0.65)',
-              boxShadow: '0 0 12px rgba(34, 211, 238, 0.45)',
+              background: '#ecfeff',
+              color: '#0e7490',
+              border: '1px solid #06b6d4',
+              boxShadow: '0 2px 10px rgba(8, 145, 178, 0.25)',
               borderRadius: 999,
               fontSize: 10,
               fontWeight: 700,
