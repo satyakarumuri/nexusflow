@@ -22,9 +22,8 @@ import { nodeTypes } from "./WorkflowNodes";
 
 import "@xyflow/react/dist/style.css";
 
-// Initial Workflow Nodes
-
-const initialNodes = [
+// Default workflow nodes
+export const initialNodes = [
   {
     id: "1",
     type: "sensor",
@@ -57,9 +56,8 @@ const initialNodes = [
   },
 ];
 
-// Initial Connections
-
-const initialEdges = [
+// Default workflow connections
+export const initialEdges = [
   {
     id: "e1-2",
     source: "1",
@@ -74,13 +72,10 @@ const initialEdges = [
   },
 ];
 
-const STORAGE_KEY = "nexusflow-workflow";
-
-// Load Saved Workflow
-
+// Load the previous workflow if available
 function loadWorkflow() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem("nexusflow-workflow");
 
     if (saved) {
       const parsed = JSON.parse(saved);
@@ -106,6 +101,7 @@ function loadWorkflow() {
 }
 
 function WorkflowCanvas({
+  activeWorkflow,
   onCountsChange,
   onWorkflowDataChange,
   registerAddNode,
@@ -113,32 +109,60 @@ function WorkflowCanvas({
   registerResetFunction,
   registerValidateFunction,
 }) {
-
-  const savedWorkflow = useRef(loadWorkflow());
+  const firstWorkflow = activeWorkflow
+    ? {
+        nodes: activeWorkflow.nodes || [],
+        edges: activeWorkflow.edges || [],
+      }
+    : loadWorkflow();
 
   const [nodes, setNodes, onNodesChange] =
-    useNodesState(savedWorkflow.current.nodes);
+    useNodesState(firstWorkflow.nodes);
 
   const [edges, setEdges, onEdgesChange] =
-    useEdgesState(savedWorkflow.current.edges);
+    useEdgesState(firstWorkflow.edges);
 
   const [selectedNodeId, setSelectedNodeId] = useState(null);
+
+  const counter = useRef(1);
 
   const selectedNode = nodes.find(
     (node) => node.id === selectedNodeId
   );
 
-  const counter = useRef(
-    Math.max(
-      0,
-      ...savedWorkflow.current.nodes.map(
-        (node) => Number(node.id) || 0
-      )
-    ) + 1
-  );
+  // Update the node ID counter
+  const updateCounter = useCallback((currentNodes) => {
+    counter.current =
+      Math.max(
+        0,
+        ...currentNodes.map((node) => Number(node.id) || 0)
+      ) + 1;
+  }, []);
 
-  // Connect Nodes
+  // Load a selected workflow
+  useEffect(() => {
+    if (!activeWorkflow) return;
 
+    const nextNodes = Array.isArray(activeWorkflow.nodes)
+      ? activeWorkflow.nodes
+      : [];
+
+    const nextEdges = Array.isArray(activeWorkflow.edges)
+      ? activeWorkflow.edges
+      : [];
+
+    setNodes(nextNodes);
+    setEdges(nextEdges);
+    setSelectedNodeId(null);
+    updateCounter(nextNodes);
+  }, [
+    activeWorkflow?.id,
+    setNodes,
+    setEdges,
+    updateCounter,
+  ]);
+
+  // Connect nodes
   const onConnect = useCallback(
     (connection) => {
       setEdges((currentEdges) =>
@@ -151,11 +175,9 @@ function WorkflowCanvas({
     [setEdges]
   );
 
-  // Add Nodes
-
+  // Add nodes
   const addNode = useCallback(
     (type) => {
-
       const labels = {
         sensor: "New Sensor",
         processing: "New Processing Step",
@@ -191,10 +213,8 @@ function WorkflowCanvas({
     [setNodes]
   );
 
-  // Update Selected Node
-
+  // Update selected node
   const updateSelectedNode = (field, value) => {
-
     setNodes((currentNodes) =>
       currentNodes.map((node) =>
         node.id === selectedNodeId
@@ -208,13 +228,10 @@ function WorkflowCanvas({
           : node
       )
     );
-
   };
 
-  // Validate Workflow
-
+  // Validate workflow
   const validateWorkflow = useCallback(() => {
-
     const errors = [];
 
     const sensors = nodes.filter(
@@ -230,29 +247,19 @@ function WorkflowCanvas({
     );
 
     if (sensors.length === 0) {
-      errors.push(
-        "Add at least one Sensor Input node."
-      );
+      errors.push("Add at least one Sensor Input node.");
     }
 
     if (processingNodes.length === 0) {
-      errors.push(
-        "Add at least one Data Processing node."
-      );
+      errors.push("Add at least one Data Processing node.");
     }
 
     if (alerts.length === 0) {
-      errors.push(
-        "Add at least one Alert Generation node."
-      );
+      errors.push("Add at least one Alert Generation node.");
     }
 
-    // Sensor to Processing Connection
-
     const sensorConnected = edges.some((edge) =>
-      sensors.some(
-        (sensor) => sensor.id === edge.source
-      ) &&
+      sensors.some((sensor) => sensor.id === edge.source) &&
       processingNodes.some(
         (processing) => processing.id === edge.target
       )
@@ -268,15 +275,11 @@ function WorkflowCanvas({
       );
     }
 
-    // Processing to Alert Connection
-
     const alertConnected = edges.some((edge) =>
       processingNodes.some(
         (processing) => processing.id === edge.source
       ) &&
-      alerts.some(
-        (alert) => alert.id === edge.target
-      )
+      alerts.some((alert) => alert.id === edge.target)
     );
 
     if (
@@ -289,19 +292,13 @@ function WorkflowCanvas({
       );
     }
 
-    // Check Node Names
-
     nodes.forEach((node) => {
-
       if (
         !node.data?.label ||
         !node.data.label.trim()
       ) {
-        errors.push(
-          `Node ${node.id} needs a name.`
-        );
+        errors.push(`Node ${node.id} needs a name.`);
       }
-
     });
 
     const result = {
@@ -309,67 +306,28 @@ function WorkflowCanvas({
       errors,
     };
 
-    console.log(
-      "Workflow validation result:",
-      result
-    );
+    console.log("Workflow validation result:", result);
 
     return result;
-
   }, [nodes, edges]);
 
-  // Save Workflow
-
+  // Return current workflow data to Dashboard
   const saveWorkflow = useCallback(() => {
-
-    try {
-
-      const workflowData = {
-        nodes,
-        edges,
-        savedAt: new Date().toISOString(),
-      };
-
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(workflowData)
-      );
-
-      console.log(
-        "Workflow saved:",
-        workflowData
-      );
-
-    } catch (error) {
-
-      console.error(
-        "Could not save workflow:",
-        error
-      );
-
-      alert("Unable to save workflow.");
-
-    }
-
+    return {
+      nodes,
+      edges,
+    };
   }, [nodes, edges]);
 
-  // Reset Workflow
-
+  // Reset canvas without deleting saved workflows
   const resetWorkflow = useCallback(() => {
-
     setNodes([]);
     setEdges([]);
-
     setSelectedNodeId(null);
-
     counter.current = 1;
-
-    localStorage.removeItem(STORAGE_KEY);
-
   }, [setNodes, setEdges]);
 
-  // Register Functions With Dashboard
-
+  // Register functions with Dashboard
   useEffect(() => {
     registerAddNode?.(addNode);
   }, [addNode, registerAddNode]);
@@ -386,55 +344,36 @@ function WorkflowCanvas({
     registerValidateFunction?.(validateWorkflow);
   }, [validateWorkflow, registerValidateFunction]);
 
-  // Update Node and Edge Counts
-
+  // Update node and edge counts
   useEffect(() => {
-
-    onCountsChange?.(
-      nodes.length,
-      edges.length
-    );
-
+    onCountsChange?.(nodes.length, edges.length);
   }, [
     nodes.length,
     edges.length,
     onCountsChange,
   ]);
 
-  // Send Workflow Data to Dashboard
-
+  // Send workflow data to Dashboard
   useEffect(() => {
-
-    onWorkflowDataChange?.(
-      nodes,
-      edges
-    );
-
+    onWorkflowDataChange?.(nodes, edges);
   }, [
     nodes,
     edges,
     onWorkflowDataChange,
   ]);
 
-  // Close Panel if Node is Deleted
-
+  // Close configuration panel if selected node is deleted
   useEffect(() => {
-
     if (
       selectedNodeId &&
-      !nodes.some(
-        (node) => node.id === selectedNodeId
-      )
+      !nodes.some((node) => node.id === selectedNodeId)
     ) {
       setSelectedNodeId(null);
     }
-
   }, [nodes, selectedNodeId]);
 
   return (
-
     <div className="workflow-canvas">
-
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -449,10 +388,7 @@ function WorkflowCanvas({
           setSelectedNodeId(null)
         }
         fitView
-        deleteKeyCode={[
-          "Backspace",
-          "Delete",
-        ]}
+        deleteKeyCode={["Backspace", "Delete"]}
         nodesDraggable={true}
         nodesConnectable={true}
         elementsSelectable={true}
@@ -462,7 +398,6 @@ function WorkflowCanvas({
           animated: true,
         }}
       >
-
         <Background
           color="#29364b"
           gap={20}
@@ -473,39 +408,23 @@ function WorkflowCanvas({
 
         <MiniMap
           nodeColor={(node) => {
-
-            if (node.type === "sensor") {
-              return "#3987f5";
-            }
-
-            if (node.type === "processing") {
-              return "#9868ed";
-            }
-
-            if (node.type === "alert") {
-              return "#e69a45";
-            }
-
+            if (node.type === "sensor") return "#3987f5";
+            if (node.type === "processing") return "#9868ed";
+            if (node.type === "alert") return "#e69a45";
             return "#64748b";
-
           }}
         />
-
       </ReactFlow>
 
       {/* Node Configuration Panel */}
-
       {selectedNode && (
-
         <div
           className="node-config-panel"
           onMouseDown={(event) =>
             event.stopPropagation()
           }
         >
-
           <div className="config-header">
-
             <div>
               <Settings size={18} />
               <strong>Node Configuration</strong>
@@ -513,18 +432,14 @@ function WorkflowCanvas({
 
             <button
               type="button"
-              onClick={() =>
-                setSelectedNodeId(null)
-              }
+              onClick={() => setSelectedNodeId(null)}
               title="Close settings"
             >
               <X size={18} />
             </button>
-
           </div>
 
           <div className="config-body">
-
             <span className="config-type">
               {selectedNode.type.toUpperCase()} NODE
             </span>
@@ -543,7 +458,6 @@ function WorkflowCanvas({
             />
 
             {selectedNode.type === "sensor" && (
-
               <>
                 <label>Sensor Type</label>
 
@@ -559,36 +473,17 @@ function WorkflowCanvas({
                     )
                   }
                 >
-
-                  <option value="Temperature">
-                    Temperature
-                  </option>
-
-                  <option value="Humidity">
-                    Humidity
-                  </option>
-
-                  <option value="Motion">
-                    Motion
-                  </option>
-
-                  <option value="Light">
-                    Light
-                  </option>
-
-                  <option value="Gas">
-                    Gas
-                  </option>
-
+                  <option value="Temperature">Temperature</option>
+                  <option value="Humidity">Humidity</option>
+                  <option value="Motion">Motion</option>
+                  <option value="Light">Light</option>
+                  <option value="Gas">Gas</option>
                 </select>
-
               </>
-
             )}
 
             {(selectedNode.type === "sensor" ||
               selectedNode.type === "alert") && (
-
               <>
                 <label>Threshold Value</label>
 
@@ -605,17 +500,13 @@ function WorkflowCanvas({
                   }
                   placeholder="Enter threshold"
                 />
-
               </>
-
             )}
 
             <label>Description</label>
 
             <textarea
-              value={
-                selectedNode.data.description || ""
-              }
+              value={selectedNode.data.description || ""}
               onChange={(event) =>
                 updateSelectedNode(
                   "description",
@@ -627,24 +518,15 @@ function WorkflowCanvas({
             />
 
             <div className="config-note">
-
               <Save size={14} />
-
               Changes are applied to the node. Use Save Workflow to
               store them.
-
             </div>
-
           </div>
-
         </div>
-
       )}
-
     </div>
-
   );
-
 }
 
 export default WorkflowCanvas;

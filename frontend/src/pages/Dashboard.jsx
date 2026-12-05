@@ -1,5 +1,11 @@
 
-import { useState, useCallback, useRef, useMemo } from "react";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useMemo,
+  useEffect,
+} from "react";
 
 import {
   Radio,
@@ -18,15 +24,47 @@ import {
   Search,
   Play,
   Pause,
+  FolderOpen,
+  Trash2,
+  Calendar,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import StatCard from "../components/StatCard";
-import WorkflowCanvas from "../components/WorkflowCanvas";
+import WorkflowCanvas, {
+  initialNodes,
+  initialEdges,
+} from "../components/WorkflowCanvas";
 import WorkflowExecution from "../components/WorkflowExecution";
 import LiveSensorMonitoring from "../components/LiveSensorMonitoring";
 import AlertManagement from "../components/AlertManagement";
+
+import {
+  getWorkflows,
+  createWorkflow,
+  updateWorkflow,
+  deleteWorkflow,
+  migrateLegacyWorkflow,
+} from "../utils/workflowStorage";
+
+function initializeWorkflows() {
+  let savedWorkflows = migrateLegacyWorkflow();
+
+  if (savedWorkflows.length === 0) {
+    const starterWorkflow = createWorkflow(
+      "Temperature Monitoring",
+      initialNodes,
+      initialEdges
+    );
+
+    if (starterWorkflow) {
+      savedWorkflows = [starterWorkflow];
+    }
+  }
+
+  return savedWorkflows;
+}
 
 function Dashboard() {
   const addNodeFunction = useRef(null);
@@ -36,6 +74,14 @@ function Dashboard() {
 
   const previousMonitoringStatus = useRef(false);
   const previousActiveAlerts = useRef(0);
+
+  const [workflows, setWorkflows] = useState(
+    initializeWorkflows
+  );
+
+  const [activeWorkflowId, setActiveWorkflowId] = useState(
+    () => getWorkflows()[0]?.id || null
+  );
 
   const [nodeCount, setNodeCount] = useState(3);
   const [edgeCount, setEdgeCount] = useState(2);
@@ -49,9 +95,12 @@ function Dashboard() {
   const [validationResult, setValidationResult] = useState(null);
 
   const [workflowData, setWorkflowData] = useState({
-    nodes: [],
-    edges: [],
+    nodes: initialNodes,
+    edges: initialEdges,
   });
+
+  const [workflowSearch, setWorkflowSearch] = useState("");
+  const [workflowFilter, setWorkflowFilter] = useState("all");
 
   const [latestSensorReading, setLatestSensorReading] = useState(null);
   const [monitoringActive, setMonitoringActive] = useState(false);
@@ -64,6 +113,15 @@ function Dashboard() {
   const [activityLog, setActivityLog] = useState([]);
   const [activitySearch, setActivitySearch] = useState("");
   const [activityFilter, setActivityFilter] = useState("all");
+
+  // Find currently selected workflow
+  const activeWorkflow = useMemo(
+    () =>
+      workflows.find(
+        (workflow) => workflow.id === activeWorkflowId
+      ) || null,
+    [workflows, activeWorkflowId]
+  );
 
   // Add an entry to Recent Activity
   const logActivity = useCallback((message, category = "workflow") => {
@@ -78,7 +136,9 @@ function Dashboard() {
       date: new Date().toLocaleDateString(),
     };
 
-    setActivityLog((previous) => [newActivity, ...previous].slice(0, 30));
+    setActivityLog((previous) =>
+      [newActivity, ...previous].slice(0, 30)
+    );
   }, []);
 
   // Register functions from WorkflowCanvas
@@ -98,84 +158,263 @@ function Dashboard() {
     validateWorkflowFunction.current = fn;
   }, []);
 
+  // Refresh workflows from local storage
+  const refreshWorkflows = useCallback(() => {
+    setWorkflows(getWorkflows());
+  }, []);
+
+  // Save current canvas data into the active workflow
+  const persistCurrentWorkflow = useCallback(
+    (status = workflowStatus) => {
+      if (!activeWorkflowId || !saveWorkflowFunction.current) {
+        return false;
+      }
+
+      const currentData = saveWorkflowFunction.current();
+
+      if (
+        !currentData ||
+        !Array.isArray(currentData.nodes) ||
+        !Array.isArray(currentData.edges)
+      ) {
+        return false;
+      }
+
+      const saved = updateWorkflow(activeWorkflowId, {
+        nodes: currentData.nodes,
+        edges: currentData.edges,
+        status,
+      });
+
+      if (saved) {
+        setWorkflows(getWorkflows());
+      }
+
+      return saved;
+    },
+    [activeWorkflowId, workflowStatus]
+  );
+
+  // Load selected workflow details into Dashboard
+  useEffect(() => {
+    if (!activeWorkflow) return;
+
+    setWorkflowName(activeWorkflow.name);
+    setWorkflowStatus(activeWorkflow.status || "Draft");
+    setWorkflowData({
+      nodes: activeWorkflow.nodes || [],
+      edges: activeWorkflow.edges || [],
+    });
+
+    setNodeCount(activeWorkflow.nodes?.length || 0);
+    setEdgeCount(activeWorkflow.edges?.length || 0);
+
+    setValidationResult(null);
+    setSaveMessage("");
+  }, [activeWorkflowId]);
+
+  // Search and filter saved workflows
+  const filteredWorkflows = useMemo(() => {
+    return workflows.filter((workflow) => {
+      const matchesSearch = workflow.name
+        .toLowerCase()
+        .includes(workflowSearch.toLowerCase());
+
+      const matchesFilter =
+        workflowFilter === "all" ||
+        workflow.status === workflowFilter;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [workflows, workflowSearch, workflowFilter]);
+
+  // Add node
   const handleAddNode = (type) => {
     if (addNodeFunction.current) {
       addNodeFunction.current(type);
       setValidationResult(null);
       setWorkflowStatus("Draft");
-      logActivity(`${type} node added to the workflow`, "workflow");
+
+      logActivity(
+        `${type} node added to "${workflowName}"`,
+        "workflow"
+      );
     } else {
       alert("Workflow canvas is still loading. Please try again.");
     }
   };
 
+  // Update counts
   const updateCounts = useCallback((nodes, edges) => {
     setNodeCount(nodes);
     setEdgeCount(edges);
   }, []);
 
+  // Receive workflow data
   const updateWorkflowData = useCallback((nodes, edges) => {
     setWorkflowData({ nodes, edges });
   }, []);
 
   // Save workflow
   const handleSaveWorkflow = () => {
-    if (saveWorkflowFunction.current) {
-      saveWorkflowFunction.current();
+    const saved = persistCurrentWorkflow("Saved");
+
+    if (saved) {
       setWorkflowStatus("Saved");
       setSaveMessage("Workflow saved successfully!");
-      logActivity(`"${workflowName}" workflow saved`, "workflow");
+
+      logActivity(
+        `"${workflowName}" workflow saved`,
+        "workflow"
+      );
 
       setTimeout(() => {
         setSaveMessage("");
       }, 3000);
     } else {
-      alert("Workflow canvas is not ready yet.");
+      alert("Unable to save workflow. Please try again.");
     }
   };
 
   // Validate workflow
   const handleValidateWorkflow = () => {
-    if (validateWorkflowFunction.current) {
-      const result = validateWorkflowFunction.current();
-
-      setValidationResult(result);
-
-      if (result.valid) {
-        setWorkflowStatus("Validated");
-        logActivity("Workflow validation completed successfully", "workflow");
-      } else {
-        setWorkflowStatus("Needs Fixes");
-        logActivity("Workflow validation found issues", "workflow");
-      }
-    } else {
+    if (!validateWorkflowFunction.current) {
       alert("Workflow validation is not ready yet.");
+      return;
+    }
+
+    const result = validateWorkflowFunction.current();
+
+    setValidationResult(result);
+
+    const nextStatus = result.valid ? "Validated" : "Needs Fixes";
+
+    setWorkflowStatus(nextStatus);
+
+    if (activeWorkflowId && saveWorkflowFunction.current) {
+      const currentData = saveWorkflowFunction.current();
+
+      updateWorkflow(activeWorkflowId, {
+        ...currentData,
+        status: nextStatus,
+      });
+
+      refreshWorkflows();
+    }
+
+    if (result.valid) {
+      logActivity(
+        `"${workflowName}" validation completed successfully`,
+        "workflow"
+      );
+    } else {
+      logActivity(
+        `"${workflowName}" validation found issues`,
+        "workflow"
+      );
     }
   };
 
   // Create a new workflow
   const handleNewWorkflow = () => {
-    const confirmNew = window.confirm(
-      "Create a new workflow? Your current workflow may be replaced."
+    const newName = window.prompt(
+      "Enter your new workflow name:",
+      "Untitled Workflow"
     );
 
-    if (confirmNew && resetWorkflowFunction.current) {
-      const newName = window.prompt(
-        "Enter your new workflow name:",
-        "Untitled Workflow"
+    if (!newName || !newName.trim()) return;
+
+    // Preserve the current workflow before switching
+    persistCurrentWorkflow();
+
+    const newWorkflow = createWorkflow(
+      newName.trim(),
+      [],
+      []
+    );
+
+    if (!newWorkflow) {
+      alert("Unable to create workflow. Please try again.");
+      return;
+    }
+
+    refreshWorkflows();
+    setActiveWorkflowId(newWorkflow.id);
+    setWorkflowStatus("Draft");
+    setValidationResult(null);
+    setSaveMessage("");
+
+    logActivity(
+      `New workflow "${newName.trim()}" created`,
+      "workflow"
+    );
+  };
+
+  // Open an existing workflow
+  const handleOpenWorkflow = (workflow) => {
+    if (workflow.id === activeWorkflowId) {
+      logActivity(
+        `"${workflow.name}" is already open`,
+        "workflow"
+      );
+      return;
+    }
+
+    // Save current changes before switching
+    persistCurrentWorkflow();
+
+    setActiveWorkflowId(workflow.id);
+    setValidationResult(null);
+    setSaveMessage("");
+
+    logActivity(
+      `"${workflow.name}" workflow opened`,
+      "workflow"
+    );
+  };
+
+  // Delete a workflow
+  const handleDeleteWorkflow = (workflow) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${workflow.name}"? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    const deleted = deleteWorkflow(workflow.id);
+
+    if (!deleted) {
+      alert("Unable to delete workflow.");
+      return;
+    }
+
+    const remainingWorkflows = getWorkflows();
+
+    // Create a replacement if the library becomes empty
+    if (remainingWorkflows.length === 0) {
+      const replacement = createWorkflow(
+        "Untitled Workflow",
+        [],
+        []
       );
 
-      if (newName && newName.trim()) {
-        resetWorkflowFunction.current();
-        setWorkflowName(newName.trim());
-        setWorkflowStatus("Draft");
-        setSaveMessage("");
-        setValidationResult(null);
-        logActivity(`New workflow "${newName.trim()}" created`, "workflow");
+      if (replacement) {
+        remainingWorkflows.push(replacement);
       }
-    } else if (confirmNew) {
-      alert("Workflow canvas is not ready yet.");
     }
+
+    setWorkflows(remainingWorkflows);
+
+    if (workflow.id === activeWorkflowId) {
+      const nextWorkflow = remainingWorkflows[0];
+
+      setActiveWorkflowId(nextWorkflow?.id || null);
+    }
+
+    logActivity(
+      `"${workflow.name}" workflow deleted`,
+      "workflow"
+    );
   };
 
   // Receive sensor readings
@@ -221,7 +460,10 @@ function Dashboard() {
 
   // Format sensor reading safely
   const formattedReading = useMemo(() => {
-    if (latestSensorReading === null || latestSensorReading === undefined) {
+    if (
+      latestSensorReading === null ||
+      latestSensorReading === undefined
+    ) {
       return "No reading";
     }
 
@@ -327,6 +569,149 @@ function Dashboard() {
             />
           </div>
 
+          {/* Workflow Library */}
+          <section className="workflow-library-section">
+            <div className="library-heading">
+              <div>
+                <span className="eyebrow">YOUR WORKSPACE</span>
+                <h2>
+                  <FolderOpen size={20} />
+                  Workflow Library
+                </h2>
+                <p>
+                  Create, organize and manage your saved workflows.
+                </p>
+              </div>
+
+              <span className="library-count">
+                {workflows.length}{" "}
+                {workflows.length === 1 ? "workflow" : "workflows"}
+              </span>
+            </div>
+
+            <div className="library-controls">
+              <div className="library-search">
+                <Search size={17} />
+                <input
+                  type="text"
+                  placeholder="Search workflows..."
+                  value={workflowSearch}
+                  onChange={(event) =>
+                    setWorkflowSearch(event.target.value)
+                  }
+                />
+              </div>
+
+              <select
+                value={workflowFilter}
+                onChange={(event) =>
+                  setWorkflowFilter(event.target.value)
+                }
+                aria-label="Filter workflows by status"
+              >
+                <option value="all">All statuses</option>
+                <option value="Draft">Draft</option>
+                <option value="Saved">Saved</option>
+                <option value="Validated">Validated</option>
+                <option value="Needs Fixes">Needs Fixes</option>
+              </select>
+
+              <button
+                className="library-create-button"
+                onClick={handleNewWorkflow}
+              >
+                <Plus size={16} />
+                Create Workflow
+              </button>
+            </div>
+
+            <div className="workflow-library-grid">
+              {filteredWorkflows.length > 0 ? (
+                filteredWorkflows.map((workflow) => (
+                  <article
+                    className={`workflow-library-card ${
+                      workflow.id === activeWorkflowId
+                        ? "selected-workflow-card"
+                        : ""
+                    }`}
+                    key={workflow.id}
+                  >
+                    <div className="workflow-card-top">
+                      <div className="workflow-card-icon">
+                        <Workflow size={20} />
+                      </div>
+
+                      <span
+                        className={`workflow-status-badge ${workflow.status
+                          ?.toLowerCase()
+                          .replace(/\s+/g, "-")}`}
+                      >
+                        {workflow.status || "Draft"}
+                      </span>
+                    </div>
+
+                    <h3>{workflow.name}</h3>
+
+                    <div className="workflow-card-details">
+                      <span>
+                        <Blocks size={14} />
+                        {workflow.nodes?.length || 0} nodes
+                      </span>
+
+                      <span>
+                        <Zap size={14} />
+                        {workflow.edges?.length || 0} connections
+                      </span>
+                    </div>
+
+                    <div className="workflow-card-date">
+                      <Calendar size={14} />
+                      Updated{" "}
+                      {workflow.updatedAt
+                        ? new Date(
+                            workflow.updatedAt
+                          ).toLocaleDateString()
+                        : "Recently"}
+                    </div>
+
+                    <div className="workflow-card-actions">
+                      <button
+                        className="workflow-open-button"
+                        onClick={() =>
+                          handleOpenWorkflow(workflow)
+                        }
+                      >
+                        <FolderOpen size={15} />
+                        {workflow.id === activeWorkflowId
+                          ? "Currently Open"
+                          : "Open Workflow"}
+                      </button>
+
+                      <button
+                        className="workflow-delete-button"
+                        onClick={() =>
+                          handleDeleteWorkflow(workflow)
+                        }
+                        title={`Delete ${workflow.name}`}
+                        aria-label={`Delete ${workflow.name}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <div className="workflow-library-empty">
+                  <FolderOpen size={30} />
+                  <strong>No workflows found</strong>
+                  <p>
+                    Try another search or create a new workflow.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
           {/* Dashboard Insights */}
           <section className="dashboard-insights">
             <div className="insights-heading">
@@ -400,7 +785,11 @@ function Dashboard() {
                 <div className="insight-details">
                   <span>{alertStats.total} total alerts</span>
                   <span>
-                    {Math.max(alertStats.total - alertStats.active, 0)} resolved
+                    {Math.max(
+                      alertStats.total - alertStats.active,
+                      0
+                    )}{" "}
+                    resolved
                   </span>
                 </div>
 
@@ -461,6 +850,8 @@ function Dashboard() {
             </div>
 
             <WorkflowCanvas
+              key={activeWorkflowId}
+              activeWorkflow={activeWorkflow}
               registerAddNode={registerAddNode}
               registerSaveFunction={registerSaveFunction}
               registerResetFunction={registerResetFunction}
@@ -528,6 +919,7 @@ function Dashboard() {
 
           {/* Workflow Execution */}
           <WorkflowExecution
+            key={activeWorkflowId}
             nodes={workflowData.nodes}
             edges={workflowData.edges}
           />
@@ -576,7 +968,9 @@ function Dashboard() {
 
               <select
                 value={activityFilter}
-                onChange={(event) => setActivityFilter(event.target.value)}
+                onChange={(event) =>
+                  setActivityFilter(event.target.value)
+                }
                 aria-label="Filter activities"
               >
                 <option value="all">All activities</option>
