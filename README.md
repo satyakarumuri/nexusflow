@@ -115,6 +115,7 @@ Streams batched HTTP telemetry to `POST /api/telemetry` and periodically injects
 - `GET /api/health` — Backend service health & uptime check.
 - `POST /api/telemetry` — High-throughput telemetry ingestion (single reading or `{ readings: [...] }` batch).
 - `GET /api/telemetry/recent?deviceId=...&limit=...` — Query chronological Time-Series readings.
+- `GET /api/telemetry/devices` — Aggregate per-device latest telemetry snapshot, location, and sample count.
 - `GET /api/telemetry/stats` — Live ingestion writes/sec, flush latency, and MongoDB `$collStats` storage/compression metrics.
 - `GET /api/rules`, `POST /api/rules`, `PUT /api/rules/:id`, `DELETE /api/rules/:id` — Manage saved visual rule graphs.
 - `POST /api/rules/compile-preview` — Validate a React Flow JSON graph and return its topological RxJS DAG plan.

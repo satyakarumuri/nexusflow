@@ -94,4 +94,45 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/telemetry/devices
+ * Aggregates latest telemetry snapshot and sample counts per device from the Time-Series collection.
+ */
+router.get('/devices', async (req, res) => {
+  try {
+    const { telemetry } = getCollections();
+    const devices = await telemetry
+      .aggregate([
+        { $sort: { timestamp: -1 } },
+        {
+          $group: {
+            _id: '$meta.deviceId',
+            deviceType: { $first: '$meta.deviceType' },
+            location: { $first: '$meta.location' },
+            lastSeen: { $first: '$timestamp' },
+            latestMetrics: { $first: '$metrics' },
+            sampleCount: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } },
+        {
+          $project: {
+            _id: 0,
+            deviceId: '$_id',
+            deviceType: 1,
+            location: 1,
+            lastSeen: 1,
+            latestMetrics: 1,
+            sampleCount: 1
+          }
+        }
+      ])
+      .toArray();
+
+    res.json({ count: devices.length, devices });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
