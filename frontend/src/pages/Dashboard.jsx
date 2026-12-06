@@ -29,6 +29,7 @@ import {
   Calendar,
   Download,
   Upload,
+  Copy,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
@@ -45,6 +46,7 @@ import AlertManagement from "../components/AlertManagement";
 import {
   getWorkflows,
   createWorkflow,
+  duplicateWorkflow,
   updateWorkflow,
   deleteWorkflow,
   migrateLegacyWorkflow,
@@ -377,6 +379,38 @@ function Dashboard() {
     );
   };
 
+  // Duplicate an existing workflow
+  const handleDuplicateWorkflow = (workflow) => {
+    // Save current canvas changes before duplicating
+    persistCurrentWorkflow();
+
+    const duplicatedWorkflow = duplicateWorkflow(
+      workflow.id
+    );
+
+    if (!duplicatedWorkflow) {
+      window.alert(
+        "Unable to duplicate workflow. Please try again."
+      );
+      return;
+    }
+
+    // Refresh workflow library
+    setWorkflows(getWorkflows());
+
+    // Open the newly duplicated workflow
+    setActiveWorkflowId(duplicatedWorkflow.id);
+
+    setWorkflowStatus("Draft");
+    setValidationResult(null);
+    setSaveMessage("");
+
+    logActivity(
+      `"${workflow.name}" duplicated successfully`,
+      "workflow"
+    );
+  };
+
   // Create a new workflow from a selected template
   const handleCreateFromTemplate = (template) => {
     const templateData = createTemplateData(template.id);
@@ -451,7 +485,9 @@ function Dashboard() {
       link.click();
       link.remove();
 
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
 
       logActivity(
         `"${workflow.name}" exported as JSON`,
@@ -959,6 +995,18 @@ function Dashboard() {
                         {workflow.id === activeWorkflowId
                           ? "Currently Open"
                           : "Open Workflow"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="workflow-duplicate-button"
+                        onClick={() =>
+                          handleDuplicateWorkflow(workflow)
+                        }
+                        title={`Duplicate ${workflow.name}`}
+                        aria-label={`Duplicate ${workflow.name}`}
+                      >
+                        <Copy size={16} />
                       </button>
 
                       <button

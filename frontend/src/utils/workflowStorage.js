@@ -8,6 +8,12 @@ function createWorkflowId() {
     .slice(2, 8)}`;
 }
 
+function createItemId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+}
+
 function readWorkflows() {
   try {
     const stored = localStorage.getItem(WORKFLOWS_KEY);
@@ -24,7 +30,10 @@ function readWorkflows() {
 
 function writeWorkflows(workflows) {
   try {
-    localStorage.setItem(WORKFLOWS_KEY, JSON.stringify(workflows));
+    localStorage.setItem(
+      WORKFLOWS_KEY,
+      JSON.stringify(workflows)
+    );
     return true;
   } catch (error) {
     console.error("Unable to save workflows:", error);
@@ -36,6 +45,7 @@ export function getWorkflows() {
   return readWorkflows();
 }
 
+// Create a new workflow
 export function createWorkflow(name, nodes = [], edges = []) {
   const workflows = readWorkflows();
   const now = new Date().toISOString();
@@ -50,11 +60,73 @@ export function createWorkflow(name, nodes = [], edges = []) {
     updatedAt: now,
   };
 
-  const saved = writeWorkflows([newWorkflow, ...workflows]);
+  const saved = writeWorkflows([
+    newWorkflow,
+    ...workflows,
+  ]);
 
   return saved ? newWorkflow : null;
 }
 
+// Duplicate an existing workflow
+export function duplicateWorkflow(workflowId) {
+  const workflows = readWorkflows();
+
+  const original = workflows.find(
+    (workflow) => workflow.id === workflowId
+  );
+
+  if (!original) {
+    return null;
+  }
+
+  try {
+    // Create independent copies of the original data
+    const nodesCopy = JSON.parse(
+      JSON.stringify(original.nodes || [])
+    );
+
+    const edgesCopy = JSON.parse(
+      JSON.stringify(original.edges || [])
+    );
+
+    // Generate new IDs for duplicated nodes
+    const nodeIdMap = new Map();
+
+    const duplicatedNodes = nodesCopy.map((node) => {
+      const newId = createItemId("node");
+
+      nodeIdMap.set(node.id, newId);
+
+      return {
+        ...node,
+        id: newId,
+      };
+    });
+
+    // Generate new IDs and update node connections
+    const duplicatedEdges = edgesCopy.map((edge) => ({
+      ...edge,
+      id: createItemId("edge"),
+      source: nodeIdMap.get(edge.source),
+      target: nodeIdMap.get(edge.target),
+    }));
+
+    // Create the duplicated workflow
+    const duplicatedWorkflow = createWorkflow(
+      `${original.name} (Copy)`,
+      duplicatedNodes,
+      duplicatedEdges
+    );
+
+    return duplicatedWorkflow;
+  } catch (error) {
+    console.error("Unable to duplicate workflow:", error);
+    return null;
+  }
+}
+
+// Update an existing workflow
 export function updateWorkflow(id, updates) {
   const workflows = readWorkflows();
 
@@ -72,6 +144,7 @@ export function updateWorkflow(id, updates) {
   return writeWorkflows(updatedWorkflows);
 }
 
+// Delete a workflow
 export function deleteWorkflow(id) {
   const workflows = readWorkflows();
 
@@ -84,6 +157,7 @@ export function deleteWorkflow(id) {
    WORKFLOW IMPORT & EXPORT
 ========================================= */
 
+// Validate imported workflow data
 export function validateWorkflowImport(data) {
   const workflow = data?.workflow || data;
 
@@ -183,6 +257,7 @@ export function validateWorkflowImport(data) {
   };
 }
 
+// Prepare workflow data for JSON export
 export function exportWorkflowData(workflow) {
   return {
     app: "NexusFlow",
@@ -197,6 +272,7 @@ export function exportWorkflowData(workflow) {
   };
 }
 
+// Import a workflow from JSON data
 export function importWorkflowData(data) {
   const validation = validateWorkflowImport(data);
 
@@ -241,7 +317,9 @@ export function migrateLegacyWorkflow() {
   }
 
   try {
-    const legacyData = localStorage.getItem(LEGACY_WORKFLOW_KEY);
+    const legacyData = localStorage.getItem(
+      LEGACY_WORKFLOW_KEY
+    );
 
     if (!legacyData) return [];
 
@@ -270,7 +348,10 @@ export function migrateLegacyWorkflow() {
 
     return saved ? [migratedWorkflow] : [];
   } catch (error) {
-    console.error("Unable to migrate the previous workflow:", error);
+    console.error(
+      "Unable to migrate the previous workflow:",
+      error
+    );
     return [];
   }
 }
