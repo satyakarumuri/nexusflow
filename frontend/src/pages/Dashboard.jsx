@@ -30,15 +30,20 @@ import {
   Download,
   Upload,
   Copy,
+  History,
+  RotateCcw,
+  X,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import StatCard from "../components/StatCard";
+
 import WorkflowCanvas, {
   initialNodes,
   initialEdges,
 } from "../components/WorkflowCanvas";
+
 import WorkflowExecution from "../components/WorkflowExecution";
 import LiveSensorMonitoring from "../components/LiveSensorMonitoring";
 import AlertManagement from "../components/AlertManagement";
@@ -52,6 +57,9 @@ import {
   migrateLegacyWorkflow,
   exportWorkflowData,
   importWorkflowData,
+  getWorkflowVersions,
+  createWorkflowVersion,
+  restoreWorkflowVersion,
 } from "../utils/workflowStorage";
 
 import {
@@ -93,6 +101,13 @@ function Dashboard() {
   const [activeWorkflowId, setActiveWorkflowId] = useState(
     () => getWorkflows()[0]?.id || null
   );
+
+  // Forces the canvas to reload after version restoration
+  const [workflowReloadKey, setWorkflowReloadKey] = useState(0);
+
+  // Version History state
+  const [historyWorkflowId, setHistoryWorkflowId] = useState(null);
+  const [workflowVersions, setWorkflowVersions] = useState([]);
 
   const [nodeCount, setNodeCount] = useState(3);
   const [edgeCount, setEdgeCount] = useState(2);
@@ -228,7 +243,7 @@ function Dashboard() {
 
     setValidationResult(null);
     setSaveMessage("");
-  }, [activeWorkflowId]);
+  }, [activeWorkflow, workflowReloadKey]);
 
   // Search and filter saved workflows
   const filteredWorkflows = useMemo(() => {
@@ -285,25 +300,128 @@ function Dashboard() {
     setWorkflowData({ nodes, edges });
   }, []);
 
-  // Save workflow
+  // Save workflow and create a version snapshot
   const handleSaveWorkflow = () => {
     const saved = persistCurrentWorkflow("Saved");
 
-    if (saved) {
-      setWorkflowStatus("Saved");
-      setSaveMessage("Workflow saved successfully!");
+    if (!saved) {
+      alert("Unable to save workflow. Please try again.");
+      return;
+    }
 
-      logActivity(
-        `"${workflowName}" workflow saved`,
-        "workflow"
+    setWorkflowStatus("Saved");
+
+    const versionResult = createWorkflowVersion(activeWorkflowId);
+
+    if (versionResult?.success) {
+      setSaveMessage(
+        "Workflow saved and version history updated!"
       );
 
-      setTimeout(() => {
-        setSaveMessage("");
-      }, 3000);
+      if (historyWorkflowId === activeWorkflowId) {
+        setWorkflowVersions(
+          getWorkflowVersions(activeWorkflowId)
+        );
+      }
     } else {
-      alert("Unable to save workflow. Please try again.");
+      setSaveMessage(
+        "Workflow saved, but version history could not be updated."
+      );
     }
+
+    logActivity(
+      `"${workflowName}" workflow saved`,
+      "workflow"
+    );
+
+    setTimeout(() => {
+      setSaveMessage("");
+    }, 4000);
+  };
+
+  // Open Version History for a workflow
+  const handleViewHistory = (workflow) => {
+    // Preserve the latest canvas changes if this workflow is active
+    if (workflow.id === activeWorkflowId) {
+      const saved = persistCurrentWorkflow();
+
+      if (!saved) {
+        alert(
+          "Unable to update the current workflow before opening history."
+        );
+        return;
+      }
+    }
+
+    const versions = getWorkflowVersions(workflow.id);
+
+    setWorkflowVersions(versions);
+    setHistoryWorkflowId(workflow.id);
+
+    logActivity(
+      `Version history opened for "${workflow.name}"`,
+      "workflow"
+    );
+  };
+
+  // Close Version History
+  const handleCloseHistory = () => {
+    setHistoryWorkflowId(null);
+    setWorkflowVersions([]);
+  };
+
+  // Restore a previous workflow version
+  const handleRestoreWorkflowVersion = (version) => {
+    const historyWorkflow = getWorkflows().find(
+      (workflow) => workflow.id === historyWorkflowId
+    );
+
+    if (!historyWorkflow) {
+      alert("Workflow could not be found.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Restore this saved version of "${historyWorkflow.name}"?\n\nYour current workflow will first be preserved in version history.`
+    );
+
+    if (!confirmed) return;
+
+    const result = restoreWorkflowVersion(
+      historyWorkflowId,
+      version.id
+    );
+
+    if (!result?.success) {
+      alert(
+        result?.message || "Unable to restore this workflow version."
+      );
+      return;
+    }
+
+    // Refresh saved workflows
+    const updatedWorkflows = getWorkflows();
+
+    setWorkflows(updatedWorkflows);
+
+    // Open the restored workflow
+    setActiveWorkflowId(historyWorkflowId);
+
+    // Force canvas and execution components to reload
+    setWorkflowReloadKey((current) => current + 1);
+
+    // Refresh the version list
+    setWorkflowVersions(
+      getWorkflowVersions(historyWorkflowId)
+    );
+
+    setValidationResult(null);
+    setSaveMessage("Workflow version restored successfully!");
+
+    logActivity(
+      `Version restored for "${historyWorkflow.name}"`,
+      "workflow"
+    );
   };
 
   // Validate workflow
@@ -381,7 +499,6 @@ function Dashboard() {
 
   // Duplicate an existing workflow
   const handleDuplicateWorkflow = (workflow) => {
-    // Save current canvas changes before duplicating
     persistCurrentWorkflow();
 
     const duplicatedWorkflow = duplicateWorkflow(
@@ -395,10 +512,7 @@ function Dashboard() {
       return;
     }
 
-    // Refresh workflow library
     setWorkflows(getWorkflows());
-
-    // Open the newly duplicated workflow
     setActiveWorkflowId(duplicatedWorkflow.id);
 
     setWorkflowStatus("Draft");
@@ -450,7 +564,6 @@ function Dashboard() {
   // Export an individual workflow as JSON
   const handleExportWorkflow = (workflow) => {
     try {
-      // Save the latest canvas changes before exporting the active workflow
       if (workflow.id === activeWorkflowId) {
         persistCurrentWorkflow();
 
@@ -515,7 +628,6 @@ function Dashboard() {
       const fileText = await file.text();
       const importedData = JSON.parse(fileText);
 
-      // Preserve the currently open workflow before importing
       persistCurrentWorkflow();
 
       const result = importWorkflowData(importedData);
@@ -548,7 +660,6 @@ function Dashboard() {
         error.message || "Unable to import workflow."
       );
     } finally {
-      // Allow the same file to be selected again
       event.target.value = "";
     }
   };
@@ -605,6 +716,10 @@ function Dashboard() {
     }
 
     setWorkflows(remainingWorkflows);
+
+    if (workflow.id === historyWorkflowId) {
+      handleCloseHistory();
+    }
 
     if (workflow.id === activeWorkflowId) {
       const nextWorkflow = remainingWorkflows[0];
@@ -1009,6 +1124,19 @@ function Dashboard() {
                         <Copy size={16} />
                       </button>
 
+                      {/* Version History Button */}
+                      <button
+                        type="button"
+                        className="workflow-export-button"
+                        onClick={() =>
+                          handleViewHistory(workflow)
+                        }
+                        title={`View version history of ${workflow.name}`}
+                        aria-label={`View version history of ${workflow.name}`}
+                      >
+                        <History size={16} />
+                      </button>
+
                       <button
                         type="button"
                         className="workflow-export-button"
@@ -1044,6 +1172,195 @@ function Dashboard() {
                 </div>
               )}
             </div>
+
+            {/* Workflow Version History Panel */}
+            {historyWorkflowId && (
+              <section
+                className="workflow-history-panel"
+                style={{
+                  marginTop: "24px",
+                  padding: "24px",
+                  borderRadius: "14px",
+                  border: "1px solid #29364b",
+                  background: "#111c2f",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "16px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  <div>
+                    <span className="eyebrow">WORKFLOW MANAGEMENT</span>
+
+                    <h3
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "9px",
+                        margin: "8px 0",
+                      }}
+                    >
+                      <History size={20} />
+                      Version History
+                    </h3>
+
+                    <p style={{ margin: 0, color: "#94a3b8" }}>
+                      {workflows.find(
+                        (workflow) =>
+                          workflow.id === historyWorkflowId
+                      )?.name || "Selected Workflow"}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCloseHistory}
+                    title="Close version history"
+                    aria-label="Close version history"
+                    style={{
+                      background: "#1e293b",
+                      border: "1px solid #334155",
+                      color: "#cbd5e1",
+                      borderRadius: "8px",
+                      padding: "9px",
+                      cursor: "pointer",
+                      display: "flex",
+                    }}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {workflowVersions.length > 0 ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                    }}
+                  >
+                    {workflowVersions.map((version, index) => (
+                      <article
+                        key={version.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "16px",
+                          padding: "16px",
+                          borderRadius: "10px",
+                          background: "#18263b",
+                          border: "1px solid #29364b",
+                        }}
+                      >
+                        <div>
+                          <strong
+                            style={{
+                              display: "block",
+                              color: "#e2e8f0",
+                              marginBottom: "7px",
+                            }}
+                          >
+                            {index === 0
+                              ? "Latest Version"
+                              : `Version ${workflowVersions.length - index}`}
+                          </strong>
+
+                          <span
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "7px",
+                              color: "#94a3b8",
+                              fontSize: "13px",
+                            }}
+                          >
+                            <Clock size={14} />
+
+                            {version.createdAt
+                              ? new Date(
+                                  version.createdAt
+                                ).toLocaleString()
+                              : "Date unavailable"}
+                          </span>
+
+                          <span
+                            style={{
+                              display: "block",
+                              marginTop: "7px",
+                              color: "#94a3b8",
+                              fontSize: "13px",
+                            }}
+                          >
+                            {version.nodes?.length || 0} nodes
+                            {" • "}
+                            {version.edges?.length || 0} connections
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleRestoreWorkflowVersion(version)
+                          }
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            padding: "10px 15px",
+                            border: "1px solid #475569",
+                            borderRadius: "8px",
+                            background: "#263a56",
+                            color: "#e2e8f0",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <RotateCcw size={15} />
+                          Restore
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      padding: "28px 16px",
+                      textAlign: "center",
+                      color: "#94a3b8",
+                      background: "#18263b",
+                      borderRadius: "10px",
+                    }}
+                  >
+                    <History
+                      size={28}
+                      style={{ marginBottom: "10px" }}
+                    />
+
+                    <strong
+                      style={{
+                        display: "block",
+                        color: "#e2e8f0",
+                        marginBottom: "7px",
+                      }}
+                    >
+                      No saved versions yet
+                    </strong>
+
+                    <p style={{ margin: 0, fontSize: "13px" }}>
+                      Open this workflow and click Save Workflow to
+                      create your first version.
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
           </section>
 
           {/* Dashboard Insights */}
@@ -1087,6 +1404,7 @@ function Dashboard() {
                 </div>
 
                 <h3>{formattedReading}</h3>
+
                 <p className="insight-description">
                   Latest sensor reading
                 </p>
@@ -1184,7 +1502,7 @@ function Dashboard() {
             </div>
 
             <WorkflowCanvas
-              key={activeWorkflowId}
+              key={`${activeWorkflowId}-${workflowReloadKey}`}
               activeWorkflow={activeWorkflow}
               registerAddNode={registerAddNode}
               registerSaveFunction={registerSaveFunction}
@@ -1253,7 +1571,7 @@ function Dashboard() {
 
           {/* Workflow Execution */}
           <WorkflowExecution
-            key={activeWorkflowId}
+            key={`${activeWorkflowId}-${workflowReloadKey}`}
             nodes={workflowData.nodes}
             edges={workflowData.edges}
           />

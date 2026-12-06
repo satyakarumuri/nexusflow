@@ -1,6 +1,8 @@
 
 const WORKFLOWS_KEY = "nexusflow-workflows";
 const LEGACY_WORKFLOW_KEY = "nexusflow-workflow";
+const WORKFLOW_VERSIONS_KEY = "nexusflow-workflow-versions";
+const MAX_WORKFLOW_VERSIONS = 20;
 
 function createWorkflowId() {
   return `workflow-${Date.now()}-${Math.random()
@@ -41,6 +43,42 @@ function writeWorkflows(workflows) {
   }
 }
 
+function readAllVersions() {
+  try {
+    const stored = localStorage.getItem(
+      WORKFLOW_VERSIONS_KEY
+    );
+
+    if (!stored) return {};
+
+    const parsed = JSON.parse(stored);
+
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch (error) {
+    console.error("Unable to load workflow versions:", error);
+    return {};
+  }
+}
+
+function writeAllVersions(versions) {
+  try {
+    localStorage.setItem(
+      WORKFLOW_VERSIONS_KEY,
+      JSON.stringify(versions)
+    );
+    return true;
+  } catch (error) {
+    console.error("Unable to save workflow versions:", error);
+    return false;
+  }
+}
+
+function cloneWorkflowData(data) {
+  return JSON.parse(JSON.stringify(data));
+}
+
 export function getWorkflows() {
   return readWorkflows();
 }
@@ -76,21 +114,17 @@ export function duplicateWorkflow(workflowId) {
     (workflow) => workflow.id === workflowId
   );
 
-  if (!original) {
-    return null;
-  }
+  if (!original) return null;
 
   try {
-    // Create independent copies of the original data
-    const nodesCopy = JSON.parse(
-      JSON.stringify(original.nodes || [])
+    const nodesCopy = cloneWorkflowData(
+      original.nodes || []
     );
 
-    const edgesCopy = JSON.parse(
-      JSON.stringify(original.edges || [])
+    const edgesCopy = cloneWorkflowData(
+      original.edges || []
     );
 
-    // Generate new IDs for duplicated nodes
     const nodeIdMap = new Map();
 
     const duplicatedNodes = nodesCopy.map((node) => {
@@ -104,7 +138,6 @@ export function duplicateWorkflow(workflowId) {
       };
     });
 
-    // Generate new IDs and update node connections
     const duplicatedEdges = edgesCopy.map((edge) => ({
       ...edge,
       id: createItemId("edge"),
@@ -112,14 +145,11 @@ export function duplicateWorkflow(workflowId) {
       target: nodeIdMap.get(edge.target),
     }));
 
-    // Create the duplicated workflow
-    const duplicatedWorkflow = createWorkflow(
+    return createWorkflow(
       `${original.name} (Copy)`,
       duplicatedNodes,
       duplicatedEdges
     );
-
-    return duplicatedWorkflow;
   } catch (error) {
     console.error("Unable to duplicate workflow:", error);
     return null;
@@ -144,13 +174,181 @@ export function updateWorkflow(id, updates) {
   return writeWorkflows(updatedWorkflows);
 }
 
-// Delete a workflow
+/* =========================================
+   WORKFLOW VERSION HISTORY
+========================================= */
+
+// Get saved versions of a workflow
+export function getWorkflowVersions(workflowId) {
+  const allVersions = readAllVersions();
+
+  const versions = allVersions[workflowId];
+
+  return Array.isArray(versions) ? versions : [];
+}
+
+// Create a version snapshot of the current saved workflow
+export function createWorkflowVersion(workflowId) {
+  const workflows = readWorkflows();
+
+  const workflow = workflows.find(
+    (item) => item.id === workflowId
+  );
+
+  if (!workflow) {
+    return {
+      success: false,
+      message: "Workflow not found.",
+    };
+  }
+
+  try {
+    const allVersions = readAllVersions();
+
+    const existingVersions = Array.isArray(
+      allVersions[workflowId]
+    )
+      ? allVersions[workflowId]
+      : [];
+
+    const version = {
+      id: createItemId("version"),
+      workflowId,
+      name: workflow.name,
+      status: workflow.status || "Draft",
+      nodes: cloneWorkflowData(workflow.nodes || []),
+      edges: cloneWorkflowData(workflow.edges || []),
+      createdAt: new Date().toISOString(),
+    };
+
+    allVersions[workflowId] = [
+      version,
+      ...existingVersions,
+    ].slice(0, MAX_WORKFLOW_VERSIONS);
+
+    const saved = writeAllVersions(allVersions);
+
+    return saved
+      ? {
+          success: true,
+          version,
+        }
+      : {
+          success: false,
+          message: "Unable to save workflow version.",
+        };
+  } catch (error) {
+    console.error("Unable to create workflow version:", error);
+
+    return {
+      success: false,
+      message: "Unable to create workflow version.",
+    };
+  }
+}
+
+// Restore a previously saved workflow version
+export function restoreWorkflowVersion(workflowId, versionId) {
+  const workflows = readWorkflows();
+  const workflow = workflows.find(
+    (item) => item.id === workflowId
+  );
+
+  if (!workflow) {
+    return {
+      success: false,
+      message: "Workflow not found.",
+    };
+  }
+
+  const versions = getWorkflowVersions(workflowId);
+
+  const selectedVersion = versions.find(
+    (version) => version.id === versionId
+  );
+
+  if (!selectedVersion) {
+    return {
+      success: false,
+      message: "Selected version could not be found.",
+    };
+  }
+
+  try {
+    // Preserve the current workflow before restoring
+    const backup = createWorkflowVersion(workflowId);
+
+    if (!backup.success) {
+      return {
+        success: false,
+        message: "Unable to preserve the current workflow.",
+      };
+    }
+
+    const restored = updateWorkflow(workflowId, {
+      name: selectedVersion.name,
+      status: selectedVersion.status,
+      nodes: cloneWorkflowData(selectedVersion.nodes || []),
+      edges: cloneWorkflowData(selectedVersion.edges || []),
+    });
+
+    if (!restored) {
+      return {
+        success: false,
+        message: "Unable to restore the selected version.",
+      };
+    }
+
+    // Record the restored state as a new version
+    const newVersion = createWorkflowVersion(workflowId);
+
+    if (!newVersion.success) {
+      console.warn(
+        "Workflow restored, but a new history snapshot could not be saved."
+      );
+    }
+
+    const updatedWorkflow = readWorkflows().find(
+      (item) => item.id === workflowId
+    );
+
+    return {
+      success: true,
+      workflow: updatedWorkflow,
+      message: "Workflow version restored successfully.",
+    };
+  } catch (error) {
+    console.error("Unable to restore workflow version:", error);
+
+    return {
+      success: false,
+      message: "Unable to restore workflow version.",
+    };
+  }
+}
+
+/* =========================================
+   DELETE WORKFLOW
+========================================= */
+
 export function deleteWorkflow(id) {
   const workflows = readWorkflows();
 
-  return writeWorkflows(
+  const saved = writeWorkflows(
     workflows.filter((workflow) => workflow.id !== id)
   );
+
+  if (!saved) return false;
+
+  // Remove the deleted workflow's version history
+  const allVersions = readAllVersions();
+
+  if (allVersions[id]) {
+    delete allVersions[id];
+    writeAllVersions(allVersions);
+  }
+
+  return true;
 }
 
 /* =========================================
