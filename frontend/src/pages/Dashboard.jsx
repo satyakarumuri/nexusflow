@@ -1,3 +1,4 @@
+
 import {
   useState,
   useCallback,
@@ -26,6 +27,8 @@ import {
   FolderOpen,
   Trash2,
   Calendar,
+  Download,
+  Upload,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
@@ -45,6 +48,8 @@ import {
   updateWorkflow,
   deleteWorkflow,
   migrateLegacyWorkflow,
+  exportWorkflowData,
+  importWorkflowData,
 } from "../utils/workflowStorage";
 
 import {
@@ -120,6 +125,8 @@ function Dashboard() {
   const [activityLog, setActivityLog] = useState([]);
   const [activitySearch, setActivitySearch] = useState("");
   const [activityFilter, setActivityFilter] = useState("all");
+
+  const importFileInput = useRef(null);
 
   // Find currently selected workflow
   const activeWorkflow = useMemo(
@@ -208,6 +215,7 @@ function Dashboard() {
 
     setWorkflowName(activeWorkflow.name);
     setWorkflowStatus(activeWorkflow.status || "Draft");
+
     setWorkflowData({
       nodes: activeWorkflow.nodes || [],
       edges: activeWorkflow.edges || [],
@@ -344,7 +352,6 @@ function Dashboard() {
 
     if (!newName || !newName.trim()) return;
 
-    // Preserve the current workflow before switching
     persistCurrentWorkflow();
 
     const newWorkflow = createWorkflow(
@@ -379,7 +386,6 @@ function Dashboard() {
       return;
     }
 
-    // Preserve the current workflow before switching
     persistCurrentWorkflow();
 
     const newWorkflow = createWorkflow(
@@ -406,7 +412,112 @@ function Dashboard() {
       "workflow"
     );
   };
-    // Open an existing workflow
+
+  // Export an individual workflow as JSON
+  const handleExportWorkflow = (workflow) => {
+    try {
+      // Save the latest canvas changes before exporting the active workflow
+      if (workflow.id === activeWorkflowId) {
+        persistCurrentWorkflow();
+
+        const latestWorkflow = getWorkflows().find(
+          (item) => item.id === workflow.id
+        );
+
+        if (latestWorkflow) {
+          workflow = latestWorkflow;
+        }
+      }
+
+      const exportData = exportWorkflowData(workflow);
+
+      const blob = new Blob(
+        [JSON.stringify(exportData, null, 2)],
+        { type: "application/json" }
+      );
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      const safeName = workflow.name
+        .trim()
+        .replace(/[^a-z0-9-_]/gi, "-")
+        .toLowerCase();
+
+      link.href = url;
+      link.download = `${safeName || "workflow"}.json`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(url);
+
+      logActivity(
+        `"${workflow.name}" exported as JSON`,
+        "workflow"
+      );
+
+      setSaveMessage(`"${workflow.name}" exported successfully.`);
+    } catch (error) {
+      console.error("Workflow export failed:", error);
+      setSaveMessage("Unable to export workflow.");
+    }
+  };
+
+  // Import a workflow from a JSON file
+  const handleImportWorkflow = async (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".json")) {
+        throw new Error("Please select a JSON file.");
+      }
+
+      const fileText = await file.text();
+      const importedData = JSON.parse(fileText);
+
+      // Preserve the currently open workflow before importing
+      persistCurrentWorkflow();
+
+      const result = importWorkflowData(importedData);
+
+      if (!result.success) {
+        throw new Error(result.message || "Invalid workflow file.");
+      }
+
+      setWorkflows(getWorkflows());
+      setActiveWorkflowId(result.workflow.id);
+      setWorkflowStatus("Draft");
+      setValidationResult(null);
+      setSaveMessage(result.message);
+
+      setWorkflowSearch("");
+      setWorkflowFilter("all");
+
+      logActivity(
+        `"${result.workflow.name}" imported successfully`,
+        "workflow"
+      );
+    } catch (error) {
+      console.error("Workflow import failed:", error);
+
+      setSaveMessage(
+        error.message || "Unable to import workflow."
+      );
+
+      window.alert(
+        error.message || "Unable to import workflow."
+      );
+    } finally {
+      // Allow the same file to be selected again
+      event.target.value = "";
+    }
+  };
+
+  // Open an existing workflow
   const handleOpenWorkflow = (workflow) => {
     if (workflow.id === activeWorkflowId) {
       logActivity(
@@ -416,7 +527,6 @@ function Dashboard() {
       return;
     }
 
-    // Save current changes before switching
     persistCurrentWorkflow();
 
     setActiveWorkflowId(workflow.id);
@@ -446,7 +556,6 @@ function Dashboard() {
 
     const remainingWorkflows = getWorkflows();
 
-    // Create a replacement if the library becomes empty
     if (remainingWorkflows.length === 0) {
       const replacement = createWorkflow(
         "Untitled Workflow",
@@ -463,7 +572,6 @@ function Dashboard() {
 
     if (workflow.id === activeWorkflowId) {
       const nextWorkflow = remainingWorkflows[0];
-
       setActiveWorkflowId(nextWorkflow?.id || null);
     }
 
@@ -679,6 +787,19 @@ function Dashboard() {
                 <Plus size={16} />
                 Create Workflow
               </button>
+
+              <label className="library-import-button">
+                <Upload size={16} />
+                Import Workflow
+
+                <input
+                  ref={importFileInput}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportWorkflow}
+                  hidden
+                />
+              </label>
             </div>
 
             {/* Template Gallery Toolbar */}
@@ -841,6 +962,18 @@ function Dashboard() {
                       </button>
 
                       <button
+                        type="button"
+                        className="workflow-export-button"
+                        onClick={() =>
+                          handleExportWorkflow(workflow)
+                        }
+                        title={`Export ${workflow.name}`}
+                        aria-label={`Export ${workflow.name}`}
+                      >
+                        <Download size={16} />
+                      </button>
+
+                      <button
                         className="workflow-delete-button"
                         onClick={() =>
                           handleDeleteWorkflow(workflow)
@@ -864,7 +997,8 @@ function Dashboard() {
               )}
             </div>
           </section>
-                    {/* Dashboard Insights */}
+
+          {/* Dashboard Insights */}
           <section className="dashboard-insights">
             <div className="insights-heading">
               <div>

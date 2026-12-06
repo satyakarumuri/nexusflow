@@ -12,9 +12,7 @@ function readWorkflows() {
   try {
     const stored = localStorage.getItem(WORKFLOWS_KEY);
 
-    if (!stored) {
-      return [];
-    }
+    if (!stored) return [];
 
     const parsed = JSON.parse(stored);
     return Array.isArray(parsed) ? parsed : [];
@@ -52,8 +50,7 @@ export function createWorkflow(name, nodes = [], edges = []) {
     updatedAt: now,
   };
 
-  const updatedWorkflows = [newWorkflow, ...workflows];
-  const saved = writeWorkflows(updatedWorkflows);
+  const saved = writeWorkflows([newWorkflow, ...workflows]);
 
   return saved ? newWorkflow : null;
 }
@@ -83,6 +80,159 @@ export function deleteWorkflow(id) {
   );
 }
 
+/* =========================================
+   WORKFLOW IMPORT & EXPORT
+========================================= */
+
+export function validateWorkflowImport(data) {
+  const workflow = data?.workflow || data;
+
+  if (!workflow || typeof workflow !== "object") {
+    return {
+      valid: false,
+      message: "Invalid workflow file.",
+    };
+  }
+
+  if (
+    typeof workflow.name !== "string" ||
+    !workflow.name.trim()
+  ) {
+    return {
+      valid: false,
+      message: "Workflow name is missing.",
+    };
+  }
+
+  if (
+    !Array.isArray(workflow.nodes) ||
+    !Array.isArray(workflow.edges)
+  ) {
+    return {
+      valid: false,
+      message: "Workflow must contain nodes and edges arrays.",
+    };
+  }
+
+  const nodeIds = new Set();
+
+  for (const node of workflow.nodes) {
+    if (
+      !node ||
+      typeof node.id !== "string" ||
+      !node.id.trim() ||
+      !node.position ||
+      !Number.isFinite(node.position.x) ||
+      !Number.isFinite(node.position.y)
+    ) {
+      return {
+        valid: false,
+        message: "The file contains an invalid workflow node.",
+      };
+    }
+
+    if (nodeIds.has(node.id)) {
+      return {
+        valid: false,
+        message: "Duplicate node IDs were found.",
+      };
+    }
+
+    nodeIds.add(node.id);
+  }
+
+  const edgeIds = new Set();
+
+  for (const edge of workflow.edges) {
+    if (
+      !edge ||
+      typeof edge.id !== "string" ||
+      !edge.id.trim() ||
+      typeof edge.source !== "string" ||
+      typeof edge.target !== "string"
+    ) {
+      return {
+        valid: false,
+        message: "The file contains an invalid connection.",
+      };
+    }
+
+    if (
+      !nodeIds.has(edge.source) ||
+      !nodeIds.has(edge.target)
+    ) {
+      return {
+        valid: false,
+        message: "A connection refers to a missing node.",
+      };
+    }
+
+    if (edgeIds.has(edge.id)) {
+      return {
+        valid: false,
+        message: "Duplicate connection IDs were found.",
+      };
+    }
+
+    edgeIds.add(edge.id);
+  }
+
+  return {
+    valid: true,
+    workflow,
+  };
+}
+
+export function exportWorkflowData(workflow) {
+  return {
+    app: "NexusFlow",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    workflow: {
+      name: workflow.name,
+      status: workflow.status,
+      nodes: workflow.nodes,
+      edges: workflow.edges,
+    },
+  };
+}
+
+export function importWorkflowData(data) {
+  const validation = validateWorkflowImport(data);
+
+  if (!validation.valid) {
+    return {
+      success: false,
+      message: validation.message,
+    };
+  }
+
+  const imported = validation.workflow;
+
+  const newWorkflow = createWorkflow(
+    `${imported.name} (Imported)`,
+    imported.nodes,
+    imported.edges
+  );
+
+  if (!newWorkflow) {
+    return {
+      success: false,
+      message: "Unable to save the imported workflow.",
+    };
+  }
+
+  return {
+    success: true,
+    workflow: newWorkflow,
+    message: "Workflow imported successfully.",
+  };
+}
+
+/* =========================================
+   LEGACY WORKFLOW MIGRATION
+========================================= */
+
 export function migrateLegacyWorkflow() {
   const workflows = readWorkflows();
 
@@ -93,9 +243,7 @@ export function migrateLegacyWorkflow() {
   try {
     const legacyData = localStorage.getItem(LEGACY_WORKFLOW_KEY);
 
-    if (!legacyData) {
-      return [];
-    }
+    if (!legacyData) return [];
 
     const parsed = JSON.parse(legacyData);
 
