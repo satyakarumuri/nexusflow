@@ -1,21 +1,64 @@
 
-/* GENERAL LAYOUT */
+/* =========================================
+   GENERAL LAYOUT
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+}
+
 .app-container {
   display: flex;
+  width: 100%;
+  height: 100vh;
   min-height: 100vh;
+  overflow: hidden;
   background: #0b1120;
   color: #e7edf7;
 }
 
-/* SIDEBAR */
+/* =========================================
+   FIXED SIDEBAR
+========================================= */
+
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1000;
+
   width: 250px;
   min-width: 250px;
+  height: 100vh;
+  box-sizing: border-box;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
   background: #101a2b;
   border-right: 1px solid #26344a;
   padding: 25px 18px;
+
   display: flex;
   flex-direction: column;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: #34445d;
+  border-radius: 10px;
 }
 
 .brand {
@@ -23,6 +66,7 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 40px;
+  flex-shrink: 0;
 }
 
 .brand-icon {
@@ -49,6 +93,14 @@
   font-weight: bold;
   letter-spacing: 1px;
   margin: 15px 0;
+}
+
+.sidebar nav .nav-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
 }
 
 .nav-item {
@@ -82,6 +134,7 @@
   color: #c5d0df;
   text-align: left;
   border-radius: 8px;
+  cursor: pointer;
 }
 
 .node-library button:hover {
@@ -94,6 +147,7 @@
 
 .sidebar-bottom {
   margin-top: auto;
+  flex-shrink: 0;
 }
 
 .profile {
@@ -114,15 +168,45 @@
   background: #7047c8;
   border-radius: 50%;
   font-weight: bold;
+  flex-shrink: 0;
 }
 
-/* MAIN CONTENT */
+/* =========================================
+   MAIN CONTENT - INDEPENDENT SCROLL
+========================================= */
+
 .main-content {
   flex: 1;
   min-width: 0;
+  height: 100vh;
+  margin-left: 250px;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+.main-content::-webkit-scrollbar {
+  width: 7px;
+}
+
+.main-content::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+
+.main-content::-webkit-scrollbar-thumb {
+  background: #34445d;
+  border-radius: 10px;
+}
+
+.main-content::-webkit-scrollbar-thumb:hover {
+  background: #526783;
 }
 
 .topbar {
+  min-height: 70px;
   height: 70px;
   display: flex;
   justify-content: space-between;
@@ -162,7 +246,10 @@
   background: #22c55e;
 }
 
-/* DASHBOARD */
+/* =========================================
+   DASHBOARD
+========================================= */
+
 .dashboard-content {
   padding: 32px;
 }
@@ -204,6 +291,7 @@
   background: #2563eb;
   color: white;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .primary-button:hover,
@@ -211,7 +299,10 @@
   background: #1d4ed8;
 }
 
-/* STATISTICS */
+/* =========================================
+   STATISTICS
+========================================= */
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -270,7 +361,10 @@
   background: #153c32;
 }
 
-/* WORKFLOW BUILDER */
+/* =========================================
+   WORKFLOW BUILDER
+========================================= */
+
 .workflow-section {
   background: #121e31;
   border: 1px solid #26344a;
@@ -321,7 +415,10 @@
   font-size: 12px;
 }
 
-/* REACT FLOW CANVAS */
+/* =========================================
+   REACT FLOW CANVAS
+========================================= */
+
 .workflow-canvas {
   width: 100%;
   height: 480px;
@@ -361,7 +458,10 @@
   color: #4ade80;
 }
 
-/* CUSTOM WORKFLOW NODES */
+/* =========================================
+   CUSTOM WORKFLOW NODES
+========================================= */
+
 .custom-node {
   width: 220px;
   padding: 16px;
@@ -422,53 +522,9 @@
   background: #17263c !important;
 }
 
-/* RESPONSIVE */
-@media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 700px) {
-  .sidebar {
-    width: 75px;
-    min-width: 75px;
-    padding: 15px 8px;
-  }
-
-  .brand > div:last-child,
-  .workspace-label,
-  .nav-item:not(.active),
-  .node-library,
-  .profile > div:last-child {
-    display: none;
-  }
-
-  .dashboard-content {
-    padding: 18px;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-heading,
-  .workflow-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .canvas-toolbar,
-  .canvas-footer {
-    flex-wrap: wrap;
-  }
-
-  .workflow-canvas {
-    height: 420px;
-  }
-}
-
-/* NODE CONFIGURATION PANEL */
+/* =========================================
+   NODE CONFIGURATION PANEL
+========================================= */
 
 .node-config-panel {
   position: absolute;
@@ -568,65 +624,9 @@
   line-height: 1.5;
 }
 
-/* WORKFLOW VALIDATION */
-
-.validate-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid #4264a0;
-  border-radius: 7px;
-  background: #172c4c;
-  color: #a9c8ff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.validate-button:hover {
-  background: #223d66;
-  border-color: #6598f5;
-}
-
-.validation-result {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 16px;
-  border-radius: 9px;
-  font-size: 13px;
-}
-
-.validation-result strong {
-  display: block;
-  margin-bottom: 7px;
-}
-
-.validation-result p {
-  line-height: 1.5;
-}
-
-.validation-result ul {
-  padding-left: 18px;
-  line-height: 1.8;
-}
-
-.validation-success {
-  background: #12372c;
-  border: 1px solid #267653;
-  color: #9ce8c3;
-}
-
-.validation-error {
-  background: #3b2028;
-  border: 1px solid #8c3e4c;
-  color: #ffb3bd;
-}
-
-/* Workflow Validation Button */
+/* =========================================
+   WORKFLOW VALIDATION
+========================================= */
 
 .validate-button {
   display: flex;
@@ -649,14 +649,22 @@
   border-color: #568df5;
 }
 
-/* Validation Result */
-
 .validation-result {
   margin-top: 16px;
   padding: 16px;
   border-radius: 9px;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.validation-result strong {
+  display: block;
+  margin-bottom: 7px;
+}
+
+.validation-result ul {
+  padding-left: 18px;
+  line-height: 1.8;
 }
 
 .validation-success {
@@ -691,7 +699,9 @@
   margin-top: 5px;
 }
 
-/* Workflow Execution Panel */
+/* =========================================
+   WORKFLOW EXECUTION
+========================================= */
 
 .execution-panel {
   margin-top: 22px;
@@ -812,7 +822,9 @@
   color: #ffad8d;
 }
 
-/* EXECUTION HISTORY */
+/* =========================================
+   EXECUTION HISTORY
+========================================= */
 
 .history-section {
   margin-top: 24px;
@@ -922,7 +934,9 @@
   color: #ffad8d;
 }
 
-/* LIVE SENSOR MONITORING */
+/* =========================================
+   LIVE SENSOR MONITORING
+========================================= */
 
 .live-monitoring-panel {
   margin-top: 22px;
@@ -1111,18 +1125,9 @@
   margin-top: 10px;
 }
 
-@media (max-width: 650px) {
-  .monitoring-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .monitoring-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-/* ALERT MANAGEMENT */
+/* =========================================
+   ALERT MANAGEMENT
+========================================= */
 
 .alert-management-panel {
   margin-top: 22px;
@@ -1352,22 +1357,6 @@
   color: #ffadb5;
   font-size: 10px;
   cursor: pointer;
-}
-
-@media (max-width: 650px) {
-  .alert-item {
-    flex-wrap: wrap;
-  }
-
-  .alert-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .alert-management-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 
 /* =========================================
@@ -1639,44 +1628,6 @@
 }
 
 /* =========================================
-   RESPONSIVE DASHBOARD
-========================================= */
-
-@media (max-width: 1000px) {
-  .insights-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 650px) {
-  .insights-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .recent-activity-section {
-    padding: 17px;
-  }
-
-  .recent-activity-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .activity-controls {
-    flex-direction: column;
-  }
-
-  .activity-search,
-  .activity-controls select {
-    min-height: 42px;
-  }
-
-  .activity-item {
-    gap: 10px;
-  }
-}
-
-/* =========================================
    WORKFLOW LIBRARY
 ========================================= */
 
@@ -1821,11 +1772,7 @@
 
 .selected-workflow-card {
   border-color: #7187f0;
-  background: linear-gradient(
-    145deg,
-    #1b2d49,
-    #17263b
-  );
+  background: linear-gradient(145deg, #1b2d49, #17263b);
   box-shadow: 0 0 0 1px rgba(113, 135, 240, 0.12);
 }
 
@@ -1995,58 +1942,6 @@
   font-size: 12px;
 }
 
-/* =========================================
-   WORKFLOW LIBRARY RESPONSIVE DESIGN
-========================================= */
-
-@media (max-width: 1100px) {
-  .workflow-library-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 700px) {
-  .workflow-library-section {
-    padding: 17px;
-  }
-
-  .library-controls {
-    flex-wrap: wrap;
-  }
-
-  .library-search {
-    flex-basis: 100%;
-  }
-
-  .library-controls select {
-    flex: 1;
-  }
-
-  .library-create-button {
-    flex: 1;
-  }
-
-  .workflow-library-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .library-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .library-controls select,
-  .library-create-button {
-    width: 100%;
-    flex-basis: 100%;
-  }
-
-  .workflow-card-details {
-    gap: 10px;
-  }
-}
 /* =========================================
    WORKFLOW TEMPLATE GALLERY
 ========================================= */
@@ -2274,38 +2169,6 @@
   }
 }
 
-/* Responsive template gallery */
-
-@media (max-width: 1000px) {
-  .template-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 650px) {
-  .template-gallery-toolbar,
-  .template-gallery-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .template-toggle-button {
-    width: 100%;
-  }
-
-  .template-search {
-    min-width: 0;
-  }
-
-  .template-card-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .template-gallery {
-    padding: 16px;
-  }
-}
-
 /* =========================================
    WORKFLOW IMPORT & EXPORT
 ========================================= */
@@ -2363,22 +2226,9 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 700px) {
-  .library-import-button {
-    flex: 1;
-  }
-}
-
-@media (max-width: 480px) {
-  .library-import-button {
-    width: 100%;
-    flex-basis: 100%;
-  }
-}
-
-html {
-  scroll-behavior: smooth;
-}
+/* =========================================
+   NAVIGATION TARGETS
+========================================= */
 
 #section-dashboard,
 #section-storage,
@@ -2390,4 +2240,221 @@ html {
 
 .navigation-section {
   width: 100%;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workflow-library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .template-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    width: 75px;
+    min-width: 75px;
+    padding: 15px 8px;
+  }
+
+  .main-content {
+    margin-left: 75px;
+  }
+
+  .brand > div:last-child,
+  .workspace-label,
+  .nav-item:not(.active),
+  .node-library,
+  .profile > div:last-child {
+    display: none;
+  }
+
+  .dashboard-content {
+    padding: 18px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-heading,
+  .workflow-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .canvas-toolbar,
+  .canvas-footer {
+    flex-wrap: wrap;
+  }
+
+  .workflow-canvas {
+    height: 420px;
+    min-height: 420px;
+  }
+
+  .monitoring-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .monitoring-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .alert-item {
+    flex-wrap: wrap;
+  }
+
+  .alert-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .alert-management-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .insights-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recent-activity-section {
+    padding: 17px;
+  }
+
+  .recent-activity-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .activity-controls {
+    flex-direction: column;
+  }
+
+  .activity-search,
+  .activity-controls select {
+    min-height: 42px;
+  }
+
+  .activity-item {
+    gap: 10px;
+  }
+
+  .workflow-library-section {
+    padding: 17px;
+  }
+
+  .library-controls {
+    flex-wrap: wrap;
+  }
+
+  .library-search {
+    flex-basis: 100%;
+  }
+
+  .library-controls select {
+    flex: 1;
+  }
+
+  .library-create-button,
+  .library-import-button {
+    flex: 1;
+  }
+
+  .workflow-library-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .template-gallery-toolbar,
+  .template-gallery-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .template-toggle-button {
+    width: 100%;
+  }
+
+  .template-search {
+    min-width: 0;
+  }
+
+  .template-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .template-gallery {
+    padding: 16px;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 650px) {
+  .library-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .library-controls select,
+  .library-create-button,
+  .library-import-button {
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .workflow-card-details {
+    gap: 10px;
+  }
+
+  .monitoring-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .alert-item {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 12px;
+  }
+
+  .dashboard-content {
+    padding: 14px;
+  }
+
+  .workflow-section {
+    padding: 15px;
+  }
+
+  .workflow-library-section {
+    padding: 14px;
+  }
+
+  .library-controls select,
+  .library-create-button,
+  .library-import-button {
+    width: 100%;
+    flex-basis: 100%;
+  }
 }
