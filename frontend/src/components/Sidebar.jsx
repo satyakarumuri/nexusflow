@@ -11,14 +11,46 @@ import {
   Plus,
 } from "lucide-react";
 
-function Sidebar({ onAddNode }) {
+const navigationItems = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "workflows",
+    label: "Workflows",
+    icon: Workflow,
+  },
+  {
+    id: "sensors",
+    label: "Sensors",
+    icon: Radio,
+  },
+  {
+    id: "storage",
+    label: "Data Storage",
+    icon: Database,
+  },
+  {
+    id: "alerts",
+    label: "Alerts",
+    icon: Bell,
+  },
+];
+
+function Sidebar({
+  onAddNode,
+  activeSection = "dashboard",
+  onNavigate,
+}) {
   return (
     <aside className="sidebar">
-
       <div className="brand">
         <div className="brand-icon">
           <Workflow size={23} />
         </div>
+
         <div>
           <h2>NexusFlow</h2>
           <span>IoT Automation Platform</span>
@@ -28,30 +60,23 @@ function Sidebar({ onAddNode }) {
       <div className="workspace-label">WORKSPACE</div>
 
       <nav>
-        <div className="nav-item active">
-          <LayoutDashboard size={18} />
-          Dashboard
-        </div>
+        {navigationItems.map((item) => {
+          const Icon = item.icon;
 
-        <div className="nav-item">
-          <Workflow size={18} />
-          Workflows
-        </div>
-
-        <div className="nav-item">
-          <Radio size={18} />
-          Sensors
-        </div>
-
-        <div className="nav-item">
-          <Database size={18} />
-          Data Storage
-        </div>
-
-        <div className="nav-item">
-          <Bell size={18} />
-          Alerts
-        </div>
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item ${
+                activeSection === item.id ? "active" : ""
+              }`}
+              onClick={() => onNavigate(item.id)}
+            >
+              <Icon size={18} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div className="workspace-label builder-label">
@@ -91,13 +116,13 @@ function Sidebar({ onAddNode }) {
 
         <div className="profile">
           <div className="avatar">R</div>
+
           <div>
             <strong>Raktima</strong>
             <span>Frontend Developer</span>
           </div>
         </div>
       </div>
-
     </aside>
   );
 }

@@ -2375,3 +2375,19 @@
     flex-basis: 100%;
   }
 }
+
+html {
+  scroll-behavior: smooth;
+}
+
+#section-dashboard,
+#section-storage,
+#section-workflows,
+#section-sensors,
+#section-alerts {
+  scroll-margin-top: 24px;
+}
+
+.navigation-section {
+  width: 100%;
+}

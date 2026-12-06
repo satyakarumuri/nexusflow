@@ -105,6 +105,24 @@ function Dashboard() {
   // Forces the canvas to reload after version restoration
   const [workflowReloadKey, setWorkflowReloadKey] = useState(0);
 
+  // Workspace sidebar navigation
+  const [activeSection, setActiveSection] = useState("dashboard");
+
+  const handleNavigate = useCallback((sectionId) => {
+    setActiveSection(sectionId);
+
+    const section = document.getElementById(
+      `section-${sectionId}`
+    );
+
+    if (section) {
+      section.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, []);
+
   // Version History state
   const [historyWorkflowId, setHistoryWorkflowId] = useState(null);
   const [workflowVersions, setWorkflowVersions] = useState([]);
@@ -816,12 +834,19 @@ function Dashboard() {
 
   return (
     <div className="app-container">
-      <Sidebar onAddNode={handleAddNode} />
+      <Sidebar
+        onAddNode={handleAddNode}
+        activeSection={activeSection}
+        onNavigate={handleNavigate}
+      />
 
       <main className="main-content">
         <Topbar />
 
-        <section className="dashboard-content">
+        <section
+          className="dashboard-content"
+          id="section-dashboard"
+        >
           {/* Page Heading */}
           <div className="page-heading">
             <div>
@@ -884,8 +909,11 @@ function Dashboard() {
             />
           </div>
 
-          {/* Workflow Library */}
-          <section className="workflow-library-section">
+          {/* Workflow Library / Data Storage */}
+          <section
+            className="workflow-library-section"
+            id="section-storage"
+          >
             <div className="library-heading">
               <div>
                 <span className="eyebrow">YOUR WORKSPACE</span>
@@ -944,7 +972,6 @@ function Dashboard() {
                 Import Workflow
 
                 <input
-                  ref={importFileInput}
                   type="file"
                   accept=".json,application/json"
                   onChange={handleImportWorkflow}
@@ -1124,7 +1151,6 @@ function Dashboard() {
                         <Copy size={16} />
                       </button>
 
-                      {/* Version History Button */}
                       <button
                         type="button"
                         className="workflow-export-button"
@@ -1454,7 +1480,10 @@ function Dashboard() {
           </section>
 
           {/* Workflow Builder */}
-          <section className="workflow-section">
+          <section
+            className="workflow-section"
+            id="section-workflows"
+          >
             <div className="workflow-header">
               <div>
                 <h2>
@@ -1577,16 +1606,26 @@ function Dashboard() {
           />
 
           {/* Live Sensor Monitoring */}
-          <LiveSensorMonitoring
-            onTemperatureUpdate={handleTemperatureUpdate}
-            onMonitoringStatusChange={handleMonitoringStatusChange}
-          />
+          <div
+            id="section-sensors"
+            className="navigation-section"
+          >
+            <LiveSensorMonitoring
+              onTemperatureUpdate={handleTemperatureUpdate}
+              onMonitoringStatusChange={handleMonitoringStatusChange}
+            />
+          </div>
 
           {/* Alert Management */}
-          <AlertManagement
-            sensorReading={latestSensorReading}
-            onAlertStatsChange={handleAlertStatsChange}
-          />
+          <div
+            id="section-alerts"
+            className="navigation-section"
+          >
+            <AlertManagement
+              sensorReading={latestSensorReading}
+              onAlertStatsChange={handleAlertStatsChange}
+            />
+          </div>
 
           {/* Recent Activity */}
           <section className="recent-activity-section">
