@@ -1,7 +1,11 @@
 
 import { Bell } from "lucide-react";
 
-function Topbar({ activeAlertCount = 0, onAlertsClick }) {
+function Topbar({
+  activeAlertCount = 0,
+  onAlertsClick,
+  hasUnreadNotification = false,
+}) {
   return (
     <header className="topbar">
       <div className="breadcrumb">
@@ -17,18 +21,24 @@ function Topbar({ activeAlertCount = 0, onAlertsClick }) {
         <button
           type="button"
           className={`notification-button ${
-            activeAlertCount > 0 ? "has-notifications" : ""
+            hasUnreadNotification ? "has-notifications" : ""
           }`}
           onClick={onAlertsClick}
-          aria-label={`Go to Alert Management. ${activeAlertCount} active alerts`}
-          title={`${activeAlertCount} active alerts`}
+          aria-label={
+            hasUnreadNotification
+              ? `View alerts. ${activeAlertCount} active alerts. New notification.`
+              : "View alerts"
+          }
+          title={
+            hasUnreadNotification
+              ? "You have a new alert"
+              : "View alerts"
+          }
         >
-          <Bell size={20} />
+          <Bell size={19} />
 
-          {activeAlertCount > 0 && (
-            <span className="notification-badge">
-              {activeAlertCount > 99 ? "99+" : activeAlertCount}
-            </span>
+          {hasUnreadNotification && (
+            <span className="notification-dot"></span>
           )}
         </button>
 

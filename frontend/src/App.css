@@ -2594,3 +2594,29 @@ body {
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.55);
   }
 }
+.notification-button {
+  position: relative;
+}
+
+.notification-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #101a2b;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+  animation: notificationPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes notificationPulse {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(239, 68, 68, 0.45);
+  }
+
+  50% {
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+  }
+}

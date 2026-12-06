@@ -92,7 +92,12 @@ function Dashboard() {
   const validateWorkflowFunction = useRef(null);
 
   const previousMonitoringStatus = useRef(false);
+
+  // Tracks the previous active alert count.
   const previousActiveAlerts = useRef(0);
+
+  // Prevents existing alerts on initial load from triggering a notification.
+  const alertStatsInitialized = useRef(false);
 
   const [workflows, setWorkflows] = useState(
     initializeWorkflows
@@ -102,16 +107,21 @@ function Dashboard() {
     () => getWorkflows()[0]?.id || null
   );
 
-  // Forces the canvas to reload after version restoration
+  // Forces canvas reload after version restoration.
   const [workflowReloadKey, setWorkflowReloadKey] = useState(0);
 
-  // Workspace sidebar navigation
+  // Workspace sidebar navigation.
   const [activeSection, setActiveSection] = useState("dashboard");
 
-  // Notification highlight state
+  // Alert section highlight animation.
   const [highlightAlerts, setHighlightAlerts] = useState(false);
   const highlightTimeoutRef = useRef(null);
 
+  // Unread notification state for the topbar bell.
+  const [hasUnreadNotification, setHasUnreadNotification] =
+    useState(false);
+
+  // Navigate to a workspace section.
   const handleNavigate = useCallback((sectionId) => {
     setActiveSection(sectionId);
 
@@ -127,11 +137,15 @@ function Dashboard() {
     }
   }, []);
 
-  // Navigate to Alert Management when notification bell is clicked
+  // Handle notification bell click.
   const handleAlertBellClick = useCallback(() => {
+    // Clear the unread indicator immediately.
+    setHasUnreadNotification(false);
+
+    // Navigate to Alert Management.
     handleNavigate("alerts");
 
-    // Restart the highlight animation on repeated clicks
+    // Restart the alert section highlight animation.
     setHighlightAlerts(false);
 
     if (highlightTimeoutRef.current) {
@@ -148,7 +162,12 @@ function Dashboard() {
     });
   }, [handleNavigate]);
 
-  // Clean up notification highlight timer
+  // Called when AlertManagement creates a new alert.
+  const handleNewAlert = useCallback(() => {
+    setHasUnreadNotification(true);
+  }, []);
+
+  // Clean up highlight timer.
   useEffect(() => {
     return () => {
       if (highlightTimeoutRef.current) {
@@ -157,7 +176,7 @@ function Dashboard() {
     };
   }, []);
 
-  // Version History state
+  // Version History state.
   const [historyWorkflowId, setHistoryWorkflowId] = useState(null);
   const [workflowVersions, setWorkflowVersions] = useState([]);
 
@@ -197,7 +216,7 @@ function Dashboard() {
 
   const importFileInput = useRef(null);
 
-  // Find currently selected workflow
+  // Find currently selected workflow.
   const activeWorkflow = useMemo(
     () =>
       workflows.find(
@@ -206,7 +225,7 @@ function Dashboard() {
     [workflows, activeWorkflowId]
   );
 
-  // Add an entry to Recent Activity
+  // Add an entry to Recent Activity.
   const logActivity = useCallback((message, category = "workflow") => {
     const newActivity = {
       id: `${Date.now()}-${Math.random()}`,
@@ -224,7 +243,7 @@ function Dashboard() {
     );
   }, []);
 
-  // Register functions from WorkflowCanvas
+  // Register functions from WorkflowCanvas.
   const registerAddNode = useCallback((fn) => {
     addNodeFunction.current = fn;
   }, []);
@@ -241,12 +260,12 @@ function Dashboard() {
     validateWorkflowFunction.current = fn;
   }, []);
 
-  // Refresh workflows from local storage
+  // Refresh workflows from local storage.
   const refreshWorkflows = useCallback(() => {
     setWorkflows(getWorkflows());
   }, []);
 
-  // Save current canvas data into the active workflow
+  // Save current canvas data into active workflow.
   const persistCurrentWorkflow = useCallback(
     (status = workflowStatus) => {
       if (!activeWorkflowId || !saveWorkflowFunction.current) {
@@ -278,7 +297,7 @@ function Dashboard() {
     [activeWorkflowId, workflowStatus]
   );
 
-  // Load selected workflow details into Dashboard
+  // Load selected workflow details into Dashboard.
   useEffect(() => {
     if (!activeWorkflow) return;
 
@@ -297,7 +316,7 @@ function Dashboard() {
     setSaveMessage("");
   }, [activeWorkflow, workflowReloadKey]);
 
-  // Search and filter saved workflows
+  // Search and filter saved workflows.
   const filteredWorkflows = useMemo(() => {
     return workflows.filter((workflow) => {
       const matchesSearch = workflow.name
@@ -312,7 +331,7 @@ function Dashboard() {
     });
   }, [workflows, workflowSearch, workflowFilter]);
 
-  // Search available workflow templates
+  // Search available workflow templates.
   const filteredTemplates = useMemo(() => {
     const search = templateSearch.trim().toLowerCase();
 
@@ -325,7 +344,7 @@ function Dashboard() {
     });
   }, [templateSearch]);
 
-  // Add node
+  // Add node.
   const handleAddNode = (type) => {
     if (addNodeFunction.current) {
       addNodeFunction.current(type);
@@ -341,18 +360,18 @@ function Dashboard() {
     }
   };
 
-  // Update counts
+  // Update counts.
   const updateCounts = useCallback((nodes, edges) => {
     setNodeCount(nodes);
     setEdgeCount(edges);
   }, []);
 
-  // Receive workflow data
+  // Receive workflow data.
   const updateWorkflowData = useCallback((nodes, edges) => {
     setWorkflowData({ nodes, edges });
   }, []);
 
-  // Save workflow and create a version snapshot
+  // Save workflow and create version snapshot.
   const handleSaveWorkflow = () => {
     const saved = persistCurrentWorkflow("Saved");
 
@@ -391,7 +410,7 @@ function Dashboard() {
     }, 4000);
   };
 
-  // Open Version History for a workflow
+  // Open Version History.
   const handleViewHistory = (workflow) => {
     if (workflow.id === activeWorkflowId) {
       const saved = persistCurrentWorkflow();
@@ -415,13 +434,13 @@ function Dashboard() {
     );
   };
 
-  // Close Version History
+  // Close Version History.
   const handleCloseHistory = () => {
     setHistoryWorkflowId(null);
     setWorkflowVersions([]);
   };
 
-  // Restore a previous workflow version
+  // Restore a previous workflow version.
   const handleRestoreWorkflowVersion = (version) => {
     const historyWorkflow = getWorkflows().find(
       (workflow) => workflow.id === historyWorkflowId
@@ -469,7 +488,7 @@ function Dashboard() {
     );
   };
 
-  // Validate workflow
+  // Validate workflow.
   const handleValidateWorkflow = () => {
     if (!validateWorkflowFunction.current) {
       alert("Workflow validation is not ready yet.");
@@ -508,7 +527,7 @@ function Dashboard() {
     }
   };
 
-  // Create a new workflow
+  // Create a new workflow.
   const handleNewWorkflow = () => {
     const newName = window.prompt(
       "Enter your new workflow name:",
@@ -542,7 +561,7 @@ function Dashboard() {
     );
   };
 
-  // Duplicate an existing workflow
+  // Duplicate an existing workflow.
   const handleDuplicateWorkflow = (workflow) => {
     persistCurrentWorkflow();
 
@@ -570,7 +589,7 @@ function Dashboard() {
     );
   };
 
-  // Create a new workflow from a selected template
+  // Create workflow from template.
   const handleCreateFromTemplate = (template) => {
     const templateData = createTemplateData(template.id);
 
@@ -606,7 +625,7 @@ function Dashboard() {
     );
   };
 
-  // Export an individual workflow as JSON
+  // Export workflow as JSON.
   const handleExportWorkflow = (workflow) => {
     try {
       if (workflow.id === activeWorkflowId) {
@@ -659,7 +678,7 @@ function Dashboard() {
     }
   };
 
-  // Import a workflow from a JSON file
+  // Import workflow from JSON.
   const handleImportWorkflow = async (event) => {
     const file = event.target.files?.[0];
 
@@ -709,7 +728,7 @@ function Dashboard() {
     }
   };
 
-  // Open an existing workflow
+  // Open an existing workflow.
   const handleOpenWorkflow = (workflow) => {
     if (workflow.id === activeWorkflowId) {
       logActivity(
@@ -731,7 +750,7 @@ function Dashboard() {
     );
   };
 
-  // Delete a workflow
+  // Delete a workflow.
   const handleDeleteWorkflow = (workflow) => {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${workflow.name}"? This action cannot be undone.`
@@ -777,12 +796,12 @@ function Dashboard() {
     );
   };
 
-  // Receive sensor readings
+  // Receive sensor readings.
   const handleTemperatureUpdate = useCallback((reading) => {
     setLatestSensorReading(reading);
   }, []);
 
-  // Track monitoring status changes
+  // Track monitoring status.
   const handleMonitoringStatusChange = useCallback(
     (status) => {
       setMonitoringActive(status);
@@ -801,24 +820,40 @@ function Dashboard() {
     [logActivity]
   );
 
-  // Track alert statistics
+  // Track alert statistics and detect newly generated alerts.
   const handleAlertStatsChange = useCallback(
     (stats) => {
       setAlertStats(stats);
 
+      // First callback only initializes the previous alert count.
+      // This prevents old alerts from appearing as new notifications.
+      if (!alertStatsInitialized.current) {
+        alertStatsInitialized.current = true;
+        previousActiveAlerts.current = stats.active;
+        return;
+      }
+
+      // A higher active alert count means a new alert was detected.
       if (stats.active > previousActiveAlerts.current) {
+        const newAlertCount =
+          stats.active - previousActiveAlerts.current;
+
+        // Show the unread notification dot.
+        setHasUnreadNotification(true);
+
         logActivity(
-          `${stats.active - previousActiveAlerts.current} new active alert(s) detected`,
+          `${newAlertCount} new active alert(s) detected`,
           "alerts"
         );
       }
 
+      // Update the previous active alert count.
       previousActiveAlerts.current = stats.active;
     },
     [logActivity]
   );
 
-  // Format sensor reading safely
+  // Format sensor reading safely.
   const formattedReading = useMemo(() => {
     if (
       latestSensorReading === null ||
@@ -844,7 +879,7 @@ function Dashboard() {
     return `${value}${String(value).includes("°C") ? "" : "°C"}`;
   }, [latestSensorReading]);
 
-  // Search and filter Recent Activity
+  // Search and filter Recent Activity.
   const filteredActivities = useMemo(() => {
     return activityLog.filter((activity) => {
       const matchesSearch = activity.message
@@ -870,6 +905,7 @@ function Dashboard() {
       <main className="main-content">
         <Topbar
           activeAlertCount={alertStats.active}
+          hasUnreadNotification={hasUnreadNotification}
           onAlertsClick={handleAlertBellClick}
         />
 
@@ -1002,6 +1038,7 @@ function Dashboard() {
                 Import Workflow
 
                 <input
+                  ref={importFileInput}
                   type="file"
                   accept=".json,application/json"
                   onChange={handleImportWorkflow}
@@ -1022,7 +1059,9 @@ function Dashboard() {
               <button
                 type="button"
                 className="template-toggle-button"
-                onClick={() => setShowTemplates((current) => !current)}
+                onClick={() =>
+                  setShowTemplates((current) => !current)
+                }
                 aria-expanded={showTemplates}
               >
                 <Blocks size={16} />
@@ -1656,6 +1695,7 @@ function Dashboard() {
             <AlertManagement
               sensorReading={latestSensorReading}
               onAlertStatsChange={handleAlertStatsChange}
+              onNewAlert={handleNewAlert}
             />
           </div>
 
