@@ -108,6 +108,10 @@ function Dashboard() {
   // Workspace sidebar navigation
   const [activeSection, setActiveSection] = useState("dashboard");
 
+  // Notification highlight state
+  const [highlightAlerts, setHighlightAlerts] = useState(false);
+  const highlightTimeoutRef = useRef(null);
+
   const handleNavigate = useCallback((sectionId) => {
     setActiveSection(sectionId);
 
@@ -121,6 +125,36 @@ function Dashboard() {
         block: "start",
       });
     }
+  }, []);
+
+  // Navigate to Alert Management when notification bell is clicked
+  const handleAlertBellClick = useCallback(() => {
+    handleNavigate("alerts");
+
+    // Restart the highlight animation on repeated clicks
+    setHighlightAlerts(false);
+
+    if (highlightTimeoutRef.current) {
+      window.clearTimeout(highlightTimeoutRef.current);
+    }
+
+    window.requestAnimationFrame(() => {
+      setHighlightAlerts(true);
+
+      highlightTimeoutRef.current = window.setTimeout(() => {
+        setHighlightAlerts(false);
+        highlightTimeoutRef.current = null;
+      }, 2200);
+    });
+  }, [handleNavigate]);
+
+  // Clean up notification highlight timer
+  useEffect(() => {
+    return () => {
+      if (highlightTimeoutRef.current) {
+        window.clearTimeout(highlightTimeoutRef.current);
+      }
+    };
   }, []);
 
   // Version History state
@@ -359,7 +393,6 @@ function Dashboard() {
 
   // Open Version History for a workflow
   const handleViewHistory = (workflow) => {
-    // Preserve the latest canvas changes if this workflow is active
     if (workflow.id === activeWorkflowId) {
       const saved = persistCurrentWorkflow();
 
@@ -417,18 +450,12 @@ function Dashboard() {
       return;
     }
 
-    // Refresh saved workflows
     const updatedWorkflows = getWorkflows();
 
     setWorkflows(updatedWorkflows);
-
-    // Open the restored workflow
     setActiveWorkflowId(historyWorkflowId);
-
-    // Force canvas and execution components to reload
     setWorkflowReloadKey((current) => current + 1);
 
-    // Refresh the version list
     setWorkflowVersions(
       getWorkflowVersions(historyWorkflowId)
     );
@@ -841,7 +868,10 @@ function Dashboard() {
       />
 
       <main className="main-content">
-        <Topbar />
+        <Topbar
+          activeAlertCount={alertStats.active}
+          onAlertsClick={handleAlertBellClick}
+        />
 
         <section
           className="dashboard-content"
@@ -1619,7 +1649,9 @@ function Dashboard() {
           {/* Alert Management */}
           <div
             id="section-alerts"
-            className="navigation-section"
+            className={`navigation-section ${
+              highlightAlerts ? "alerts-highlighted" : ""
+            }`}
           >
             <AlertManagement
               sensorReading={latestSensorReading}
