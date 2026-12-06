@@ -1,4 +1,3 @@
-
 import {
   useState,
   useCallback,
@@ -47,6 +46,11 @@ import {
   deleteWorkflow,
   migrateLegacyWorkflow,
 } from "../utils/workflowStorage";
+
+import {
+  getWorkflowTemplates,
+  createTemplateData,
+} from "../utils/workflowTemplates";
 
 function initializeWorkflows() {
   let savedWorkflows = migrateLegacyWorkflow();
@@ -101,6 +105,9 @@ function Dashboard() {
 
   const [workflowSearch, setWorkflowSearch] = useState("");
   const [workflowFilter, setWorkflowFilter] = useState("all");
+
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [templateSearch, setTemplateSearch] = useState("");
 
   const [latestSensorReading, setLatestSensorReading] = useState(null);
   const [monitoringActive, setMonitoringActive] = useState(false);
@@ -228,6 +235,19 @@ function Dashboard() {
     });
   }, [workflows, workflowSearch, workflowFilter]);
 
+  // Search available workflow templates
+  const filteredTemplates = useMemo(() => {
+    const search = templateSearch.trim().toLowerCase();
+
+    return getWorkflowTemplates().filter((template) => {
+      return (
+        template.name.toLowerCase().includes(search) ||
+        template.description.toLowerCase().includes(search) ||
+        template.category.toLowerCase().includes(search)
+      );
+    });
+  }, [templateSearch]);
+
   // Add node
   const handleAddNode = (type) => {
     if (addNodeFunction.current) {
@@ -350,7 +370,43 @@ function Dashboard() {
     );
   };
 
-  // Open an existing workflow
+  // Create a new workflow from a selected template
+  const handleCreateFromTemplate = (template) => {
+    const templateData = createTemplateData(template.id);
+
+    if (!templateData) {
+      alert("Unable to load this template. Please try again.");
+      return;
+    }
+
+    // Preserve the current workflow before switching
+    persistCurrentWorkflow();
+
+    const newWorkflow = createWorkflow(
+      template.name,
+      templateData.nodes,
+      templateData.edges
+    );
+
+    if (!newWorkflow) {
+      alert("Unable to create workflow from this template.");
+      return;
+    }
+
+    refreshWorkflows();
+    setActiveWorkflowId(newWorkflow.id);
+    setWorkflowStatus("Draft");
+    setValidationResult(null);
+    setSaveMessage("");
+    setShowTemplates(false);
+    setTemplateSearch("");
+
+    logActivity(
+      `Workflow "${template.name}" created from template`,
+      "workflow"
+    );
+  };
+    // Open an existing workflow
   const handleOpenWorkflow = (workflow) => {
     if (workflow.id === activeWorkflowId) {
       logActivity(
@@ -625,6 +681,103 @@ function Dashboard() {
               </button>
             </div>
 
+            {/* Template Gallery Toolbar */}
+            <div className="template-gallery-toolbar">
+              <div>
+                <strong>Start faster with a template</strong>
+                <p>
+                  Choose a preconfigured IoT workflow and customize it in the visual builder.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="template-toggle-button"
+                onClick={() => setShowTemplates((current) => !current)}
+                aria-expanded={showTemplates}
+              >
+                <Blocks size={16} />
+                {showTemplates ? "Hide Templates" : "Browse Templates"}
+              </button>
+            </div>
+
+            {/* Template Gallery */}
+            {showTemplates && (
+              <div className="template-gallery">
+                <div className="template-gallery-heading">
+                  <div>
+                    <span className="eyebrow">TEMPLATE LIBRARY</span>
+                    <h3>Choose a workflow template</h3>
+                    <p>
+                      Each selection creates a new workflow. Your existing workflows stay unchanged.
+                    </p>
+                  </div>
+
+                  <div className="template-search">
+                    <Search size={16} />
+                    <input
+                      type="search"
+                      placeholder="Search templates..."
+                      value={templateSearch}
+                      onChange={(event) =>
+                        setTemplateSearch(event.target.value)
+                      }
+                      aria-label="Search workflow templates"
+                    />
+                  </div>
+                </div>
+
+                <div className="template-card-grid">
+                  {filteredTemplates.length > 0 ? (
+                    filteredTemplates.map((template) => (
+                      <article
+                        className="template-card"
+                        key={template.id}
+                      >
+                        <div className="template-card-top">
+                          <div className="template-card-icon">
+                            <Workflow size={20} />
+                          </div>
+
+                          <span className="template-category">
+                            {template.category}
+                          </span>
+                        </div>
+
+                        <h4>{template.name}</h4>
+                        <p>{template.description}</p>
+
+                        <div className="template-node-summary">
+                          <span>3 nodes</span>
+                          <span>2 connections</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="template-use-button"
+                          onClick={() =>
+                            handleCreateFromTemplate(template)
+                          }
+                        >
+                          <Plus size={15} />
+                          Use Template
+                        </button>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="template-empty">
+                      <Search size={22} />
+                      <strong>No templates found</strong>
+                      <p>
+                        Try a different template name or category.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Saved Workflow Cards */}
             <div className="workflow-library-grid">
               {filteredWorkflows.length > 0 ? (
                 filteredWorkflows.map((workflow) => (
@@ -711,8 +864,7 @@ function Dashboard() {
               )}
             </div>
           </section>
-
-          {/* Dashboard Insights */}
+                    {/* Dashboard Insights */}
           <section className="dashboard-insights">
             <div className="insights-heading">
               <div>
