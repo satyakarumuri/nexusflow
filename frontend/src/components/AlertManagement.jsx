@@ -10,7 +10,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-function AlertManagement({ sensorReading, onAlertStatsChange }) {
+function AlertManagement({
+  sensorReading,
+  onAlertStatsChange,
+  onNewAlert,
+}) {
   const [alerts, setAlerts] = useState([]);
 
   const previousSeverity = useRef("Normal");
@@ -20,7 +24,17 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
   useEffect(() => {
     if (!sensorReading) return;
 
-    const temperature = sensorReading.value;
+    const temperature =
+      typeof sensorReading === "object"
+        ? Number(
+            sensorReading.value ??
+            sensorReading.temperature ??
+            sensorReading.reading ??
+            sensorReading.temperatureValue
+          )
+        : Number(sensorReading);
+
+    if (!Number.isFinite(temperature)) return;
 
     let severity = "Normal";
 
@@ -30,7 +44,7 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
       severity = "Medium";
     }
 
-    // Generate an alert only when entering a new category
+    // Generate an alert only when entering a new severity category
     if (severity !== previousSeverity.current) {
       if (severity !== "Normal") {
         const newAlert = {
@@ -43,22 +57,28 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
           reading: `${temperature}°C`,
           threshold: "30°C",
           severity,
-          time: new Date(sensorReading.timestamp).toLocaleString(),
+          time: new Date(
+            sensorReading.timestamp || Date.now()
+          ).toLocaleString(),
           acknowledged: false,
         };
 
         setAlerts((previous) => [newAlert, ...previous]);
+
+        // Notify Dashboard about this newly generated alert
+        onNewAlert?.(newAlert);
       }
 
       previousSeverity.current = severity;
     }
-  }, [sensorReading]);
+  }, [sensorReading, onNewAlert]);
 
-  // Calculate and send alert statistics to Dashboard
+  // Calculate alert statistics
   const activeAlerts = alerts.filter(
     (alert) => !alert.acknowledged
   ).length;
 
+  // Send alert statistics to Dashboard
   useEffect(() => {
     onAlertStatsChange?.({
       total: alerts.length,
@@ -66,6 +86,7 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
     });
   }, [alerts, activeAlerts, onAlertStatsChange]);
 
+  // Acknowledge an alert
   const acknowledgeAlert = (id) => {
     setAlerts((previous) =>
       previous.map((alert) =>
@@ -76,12 +97,14 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
     );
   };
 
+  // Clear an individual alert
   const clearAlert = (id) => {
     setAlerts((previous) =>
       previous.filter((alert) => alert.id !== id)
     );
   };
 
+  // Clear all alerts
   const clearAllAlerts = () => {
     setAlerts([]);
   };
@@ -110,7 +133,9 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
         {alerts.length === 0 ? (
           <div className="empty-alerts">
             <ShieldCheck size={30} />
+
             <strong>All clear!</strong>
+
             <p>
               No temperature alerts. Start monitoring to receive alerts.
             </p>
@@ -175,6 +200,7 @@ function AlertManagement({ sensorReading, onAlertStatsChange }) {
                   className="clear-alert-button"
                   onClick={() => clearAlert(alert.id)}
                   title="Clear alert"
+                  aria-label="Clear alert"
                 >
                   <Trash2 size={14} />
                 </button>
