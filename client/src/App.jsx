@@ -461,8 +461,34 @@ function Rules({rules,onToggle,onDelete}) {
 
 function Alerts({alerts,onAcknowledge}) {
   const [filter,setFilter]=useState('all');
-  const filtered=alerts.filter(a=>filter==='all'||(filter==='open'?!a.acknowledged:!!a.acknowledged));
-  return <section className="panel page-panel"><div className="toolbar"><div className="filter-tabs">{[['all','All alerts'],['open','Unacknowledged'],['done','Acknowledged']].map(([v,l])=><button className={filter===v?'selected':''} onClick={()=>setFilter(v)} key={v}>{l}</button>)}</div><span className="muted-count">{filtered.length} events</span></div><div className="alerts-list">{filtered.map(a=><div className="alert-row" key={a.id}><div className={`alert-symbol ${a.severity}`}><ShieldAlert size={18}/></div><div className="alert-main"><b>{a.message}</b><span>{a.device_name||a.device_id} Â· {new Date(a.created_at).toLocaleString()}</span></div><Severity value={a.severity}/>{a.acknowledged?<span className="alert-status ack">Acknowledged</span>:<button className="btn btn-small btn-light" onClick={()=>onAcknowledge(a.id)}><Check size={14}/> Acknowledge</button>}</div>)}</div>{!filtered.length&&<div className="empty-state"><Bell size={28}/><b>You're all caught up</b><span>No alerts in this view.</span></div>}</section>;
+  const [severityFilter,setSeverityFilter]=useState('all');
+  const filtered = alerts.filter(a => {
+  const matchesStatus =
+    filter === 'all' ||
+    (filter === 'open' ? !a.acknowledged : !!a.acknowledged);
+
+  const matchesSeverity =
+    severityFilter === 'all' ||
+    a.severity === severityFilter;
+
+  return matchesStatus && matchesSeverity;
+});
+  return <section className="panel page-panel"><div className="toolbar"><div className="filter-tabs"><div className="filter-tabs">
+  {[
+    ['all', 'All severity'],
+    ['critical', 'Critical'],
+    ['warning', 'Warning'],
+    ['info', 'Info']
+  ].map(([v, l]) => (
+    <button
+      className={severityFilter === v ? 'selected' : ''}
+      onClick={() => setSeverityFilter(v)}
+      key={v}
+    >
+      {l}
+    </button>
+  ))}
+</div>{[['all','All alerts'],['open','Unacknowledged'],['done','Acknowledged']].map(([v,l])=><button className={filter===v?'selected':''} onClick={()=>setFilter(v)} key={v}>{l}</button>)}</div><span className="muted-count">{filtered.length} events</span></div><div className="alerts-list">{filtered.map(a=><div className="alert-row" key={a.id}><div className={`alert-symbol ${a.severity}`}><ShieldAlert size={18}/></div><div className="alert-main"><b>{a.message}</b><span>{a.device_name||a.device_id} Â· {new Date(a.created_at).toLocaleString()}</span></div><Severity value={a.severity}/>{a.acknowledged?<span className="alert-status ack">Acknowledged</span>:<button className="btn btn-small btn-light" onClick={()=>onAcknowledge(a.id)}><Check size={14}/> Acknowledge</button>}</div>)}</div>{!filtered.length&&<div className="empty-state"><Bell size={28}/><b>You're all caught up</b><span>No alerts in this view.</span></div>}</section>;
 }
 
 function Severity({value}) { return <span className={`severity severity-${value||'info'}`}><i/>{value||'info'}</span>; }
