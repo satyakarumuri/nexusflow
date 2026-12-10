@@ -16,6 +16,7 @@ import {
   Code2,
   Flame,
   Layers,
+  LogOut,
   Play,
   Plus,
   Rocket,
@@ -26,7 +27,13 @@ import {
   Workflow
 } from 'lucide-react';
 
-import { api } from './api/client';
+import {
+  api,
+  clearAuthSession,
+  getAuthToken,
+  getStoredUser,
+  setUnauthorizedHandler
+} from './api/client';
 import { useWebSocket } from './hooks/useWebSocket';
 import { nodeTypes } from './components/nodes';
 import { edgeTypes } from './components/edges/GlowingEdge';
@@ -34,9 +41,10 @@ import { NodePalette } from './components/NodePalette';
 import { GraphInspector } from './components/GraphInspector';
 import { LiveDashboard } from './components/LiveDashboard';
 import { AlertFeed } from './components/AlertFeed';
+import { AuthPage } from './components/AuthPage';
 import { PIPELINE_PRESETS } from './data/presets';
 
-function NexusFlowWorkspace() {
+function NexusFlowWorkspace({ user, onLogout }) {
   const { screenToFlowPosition } = useReactFlow();
 
   const [rules, setRules] = useState([]);
@@ -575,6 +583,34 @@ function NexusFlowWorkspace() {
             {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
             {connected ? 'LIVE' : 'OFFLINE'}
           </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              paddingLeft: 8,
+              borderLeft: '1px solid var(--border-subtle)'
+            }}
+          >
+            <div style={{ textAlign: 'right', lineHeight: 1.2 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {user?.name || 'Operator'}
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                {user?.role || 'Floor Manager'}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="nf-btn"
+              onClick={onLogout}
+              title="Sign out"
+              style={{ padding: '5px 9px' }}
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -733,9 +769,66 @@ function TabBtn({ active, onClick, icon: Icon, label }) {
 }
 
 export default function App() {
+  const [user, setUser] = useState(() => (getAuthToken() ? getStoredUser() : null));
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(getAuthToken()));
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setCheckingSession(false);
+    });
+
+    const token = getAuthToken();
+    if (!token) {
+      setCheckingSession(false);
+      return;
+    }
+
+    api
+      .me()
+      .then((res) => {
+        setUser(res.user);
+      })
+      .catch(() => {
+        clearAuthSession();
+        setUser(null);
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    clearAuthSession();
+    setUser(null);
+  }, []);
+
+  if (checkingSession) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-app)',
+          color: 'var(--text-secondary)',
+          fontSize: 13,
+          fontWeight: 600
+        }}
+      >
+        Verifying NexusFlow session...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthPage onAuthSuccess={setUser} />;
+  }
+
   return (
     <ReactFlowProvider>
-      <NexusFlowWorkspace />
+      <NexusFlowWorkspace user={user} onLogout={handleLogout} />
     </ReactFlowProvider>
   );
 }

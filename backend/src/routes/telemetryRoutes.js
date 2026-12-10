@@ -3,6 +3,7 @@ import { getCollections, getTimeSeriesStats } from '../config/db.js';
 import { ingestTelemetry, getIngestionMetrics } from '../services/ingestionService.js';
 import { getActivePipelineCount } from '../services/ruleManager.js';
 import { getConnectedClientCount } from '../ws/wsServer.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
@@ -32,7 +33,7 @@ router.post('/', async (req, res) => {
  * GET /api/telemetry/recent?deviceId=turbine-01&limit=100
  * Queries recent telemetry readings from the MongoDB Time-Series collection.
  */
-router.get('/recent', async (req, res) => {
+router.get('/recent', requireAuth, async (req, res) => {
   try {
     const { deviceId, limit = '100', from, to } = req.query;
     const parsedLimit = Math.max(1, Math.min(2000, Number.parseInt(limit, 10) || 100));
@@ -74,7 +75,7 @@ router.get('/recent', async (req, res) => {
  * GET /api/telemetry/stats
  * Returns live throughput metrics alongside MongoDB Time-Series storage statistics.
  */
-router.get('/stats', async (req, res) => {
+router.get('/stats', requireAuth, async (req, res) => {
   try {
     const [storage, ingestion] = await Promise.all([
       getTimeSeriesStats(),
@@ -98,7 +99,7 @@ router.get('/stats', async (req, res) => {
  * GET /api/telemetry/devices
  * Aggregates latest telemetry snapshot and sample counts per device from the Time-Series collection.
  */
-router.get('/devices', async (req, res) => {
+router.get('/devices', requireAuth, async (req, res) => {
   try {
     const { telemetry } = getCollections();
     const devices = await telemetry

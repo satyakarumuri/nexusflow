@@ -24,6 +24,8 @@ import telemetryRoutes from './routes/telemetryRoutes.js';
 import ruleRoutes from './routes/ruleRoutes.js';
 import alertRoutes, { webhookRouter } from './routes/alertRoutes.js';
 import simulatorRoutes from './routes/simulatorRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import { requireAuth } from './middleware/authMiddleware.js';
 
 const PORT = Number.parseInt(process.env.PORT || '4000', 10);
 
@@ -39,11 +41,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/telemetry', telemetryRoutes);
-app.use('/api/rules', ruleRoutes);
-app.use('/api/alerts', alertRoutes);
+app.use('/api/rules', requireAuth, ruleRoutes);
+app.use('/api/alerts', requireAuth, alertRoutes);
 app.use('/api/webhooks', webhookRouter);
-app.use('/api/simulator', simulatorRoutes);
+app.use('/api/simulator', requireAuth, simulatorRoutes);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');

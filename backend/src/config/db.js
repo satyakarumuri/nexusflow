@@ -73,6 +73,10 @@ async function ensureCollections(database, ttlSeconds) {
     await database.createCollection('alerts');
   }
 
+  if (!names.has('users')) {
+    await database.createCollection('users');
+  }
+
   const telemetryCol = database.collection('telemetry');
   await telemetryCol.createIndex({ 'meta.deviceId': 1, timestamp: -1 });
 
@@ -82,6 +86,9 @@ async function ensureCollections(database, ttlSeconds) {
   const alertsCol = database.collection('alerts');
   await alertsCol.createIndex({ createdAt: -1 });
   await alertsCol.createIndex({ ruleId: 1, createdAt: -1 });
+
+  const usersCol = database.collection('users');
+  await usersCol.createIndex({ email: 1 }, { unique: true });
 }
 
 /**
@@ -95,14 +102,15 @@ export function getDb() {
 }
 
 /**
- * Returns typed collection handles for telemetry, rules, and alerts.
+ * Returns typed collection handles for telemetry, rules, alerts, and users.
  */
 export function getCollections() {
   const database = getDb();
   return {
     telemetry: database.collection('telemetry'),
     rules: database.collection('rules'),
-    alerts: database.collection('alerts')
+    alerts: database.collection('alerts'),
+    users: database.collection('users')
   };
 }
 

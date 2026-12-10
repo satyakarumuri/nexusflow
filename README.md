@@ -113,6 +113,7 @@ Streams batched HTTP telemetry to `POST /api/telemetry` and periodically injects
 
 ### REST Endpoints (`/api`)
 - `GET /api/health` — Backend service health & uptime check.
+- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` — Operator registration, login, and token session verification.
 - `POST /api/telemetry` — High-throughput telemetry ingestion (single reading or `{ readings: [...] }` batch).
 - `GET /api/telemetry/recent?deviceId=...&limit=...` — Query chronological Time-Series readings.
 - `GET /api/telemetry/devices` — Aggregate per-device latest telemetry snapshot, location, and sample count.
