@@ -52,6 +52,17 @@ CREATE TABLE IF NOT EXISTS alerts (
   FOREIGN KEY(rule_id) REFERENCES rules(id) ON DELETE SET NULL,
   FOREIGN KEY(device_id) REFERENCES devices(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS rule_states (
+  rule_id INTEGER NOT NULL,
+  device_id TEXT NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (rule_id, device_id),
+  FOREIGN KEY(rule_id) REFERENCES rules(id) ON DELETE CASCADE,
+  FOREIGN KEY(device_id) REFERENCES devices(id) ON DELETE CASCADE
+);
+
 `);
 
 const now = () => new Date().toISOString();

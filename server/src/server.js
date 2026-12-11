@@ -118,6 +118,13 @@ app.patch('/api/rules/:id', wrap((req,res) => {
   if (!rule) return res.status(404).json({ error:'Rule not found' });
   const enabled = req.body.enabled === undefined ? rule.enabled : (req.body.enabled ? 1 : 0);
   db.prepare('UPDATE rules SET enabled=? WHERE id=?').run(enabled,req.params.id);
+  if (!enabled) {
+  db.prepare(`
+    UPDATE rule_states
+    SET is_active=0, updated_at=?
+    WHERE rule_id=?
+  `).run(now(), req.params.id);
+}
   res.json({ ...db.prepare('SELECT * FROM rules WHERE id=?').get(req.params.id), enabled:Boolean(enabled) });
 }));
 
