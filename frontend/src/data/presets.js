@@ -1,12 +1,12 @@
 export const NODE_LIBRARY = [
   {
-    category: 'Data Sources',
-    accent: '#22d3ee',
+    category: '1. Sensor Input',
+    accent: '#0284c7',
     items: [
       {
         type: 'sensorSource',
-        label: 'Sensor Data Source',
-        description: 'Subscribe to live device metric stream',
+        label: 'Sensor Data',
+        description: 'Pick a machine and metric to watch',
         defaultData: {
           label: 'Turbine Sensor',
           deviceId: 'turbine-01',
@@ -17,32 +17,22 @@ export const NODE_LIBRARY = [
     ]
   },
   {
-    category: 'Math Operations',
-    accent: '#8b5cf6',
+    category: '2. Rules & Math',
+    accent: '#7c3aed',
     items: [
       {
         type: 'movingAverage',
-        label: 'Moving Average Filter',
-        description: 'Sliding window smoothing over N points',
+        label: 'Smooth Average',
+        description: 'Average the last N sensor readings',
         defaultData: {
           label: 'Moving Average',
           windowSize: 5
         }
       },
       {
-        type: 'mathTransform',
-        label: 'Math Transform',
-        description: 'Scale, offset, °C/°F, or rate of change',
-        defaultData: {
-          label: 'Math Transform',
-          operation: 'cToF',
-          operand: 1
-        }
-      },
-      {
         type: 'threshold',
-        label: 'Threshold Comparator',
-        description: 'Gate stream by comparison & cooldown',
+        label: 'If Condition (> / <)',
+        description: 'Trigger when value crosses a limit',
         defaultData: {
           label: 'Threshold Check',
           operator: '>',
@@ -51,9 +41,19 @@ export const NODE_LIBRARY = [
         }
       },
       {
+        type: 'mathTransform',
+        label: 'Math Calculator',
+        description: 'Convert units (°C/°F) or scale values',
+        defaultData: {
+          label: 'Math Transform',
+          operation: 'cToF',
+          operand: 1
+        }
+      },
+      {
         type: 'logicGate',
-        label: 'AND / OR Logic Gate',
-        description: 'Combine multiple upstream conditions',
+        label: 'Combine (AND / OR)',
+        description: 'Match two conditions together',
         defaultData: {
           label: 'Logic Gate',
           gateType: 'AND',
@@ -63,13 +63,13 @@ export const NODE_LIBRARY = [
     ]
   },
   {
-    category: 'Action Triggers',
-    accent: '#f43f5e',
+    category: '3. Actions',
+    accent: '#e11d48',
     items: [
       {
         type: 'smsAlert',
-        label: 'SMS Alert',
-        description: 'Send real-time SMS notification',
+        label: 'Send SMS Alert',
+        description: 'Notify floor manager (Mock SMS)',
         defaultData: {
           label: 'SMS Alert',
           phoneNumber: '+1-555-0199',
@@ -80,8 +80,8 @@ export const NODE_LIBRARY = [
       },
       {
         type: 'webhookAction',
-        label: 'HTTP Webhook',
-        description: 'Dispatch JSON payload to external API',
+        label: 'Send Webhook',
+        description: 'Send JSON alert to an API URL',
         defaultData: {
           label: 'Webhook Trigger',
           url: '/api/webhooks/test-receiver',
@@ -98,8 +98,8 @@ export const NODE_LIBRARY = [
 export const PIPELINE_PRESETS = [
   {
     id: 'turbine-overheat',
-    name: 'Turbine Overheat Protection',
-    description: 'Turbine Sensor → Moving Avg (5) → > 80°C → SMS Alert',
+    name: 'Turbine Overheat Alert',
+    description: 'Turbine Temp → Smooth Avg (5) → > 80°C → SMS',
     graph: {
       nodes: [
         {
@@ -142,8 +142,8 @@ export const PIPELINE_PRESETS = [
   },
   {
     id: 'multi-sensor-webhook',
-    name: 'Vibration + Temp Correlation Webhook',
-    description: 'Temp > 75°C AND Vibration > 2.2 mm/s → Outbound Webhook',
+    name: 'High Heat + Vibration Webhook',
+    description: 'Temp > 75°C AND Vibration > 2.2 → Webhook',
     graph: {
       nodes: [
         {

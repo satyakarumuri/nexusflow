@@ -1,0 +1,438 @@
+import { getCollections, getDbHealth, getTimeSeriesStats } from '../config/db.js';
+import { listDevices } from './deviceService.js';
+import { listRules, getActivePipelineCount } from './ruleManager.js';
+import { getIngestionMetrics } from './ingestionService.js';
+import { getConnectedClientCount } from '../ws/wsServer.js';
+import { getSimulatorStatus } from '../simulator/telemetrySimulator.js';
+
+const METRIC_KEYWORDS = [
+  { key: 'temperature', patterns: ['temp', 'temperature', 'heat', 'overheat', '°c', 'celsius'] },
+  { key: 'pressure', patterns: ['pressure', 'kpa', 'psi'] },
+  { key: 'vibration', patterns: ['vibration', 'vib', 'shake', 'mm/s'] },
+  { key: 'rpm', patterns: ['rpm', 'speed', 'rotation'] },
+  { key: 'power', patterns: ['power', 'kw', 'watt', 'energy'] }
+];
+
+/**
+ * Parses a natural-language rule creation request into a valid React Flow graph for the RxJS compiler.
+ */
+export function parseRuleIntent(message, devices = []) {
+  const text = String(message || '').trim();
+  const lower = text.toLowerCase();
+
+  const wantsRule =
+    /\b(create|build|make|draft|generate|add|setup)\b.*\b(rule|alert|pipeline|workflow)\b/i.test(
+      text
+    ) || /\bwhen\b.+\b(>|>=|<|<=|above|below|exceeds|over|under)\b/i.test(text);
+
+  if (!wantsRule) {
+    return null;
+  }
+
+  // Match registered device or fallback to turbine-01
+  const knownIds = devices.map((d) => d.deviceId);
+  const fallbackIds = ['turbine-01', 'compressor-02', 'cnc-mill-03', 'boiler-04'];
+  const allCandidateIds = Array.from(new Set([...knownIds, ...fallbackIds]));
+
+  let deviceId = allCandidateIds.find((id) => lower.includes(id.toLowerCase()));
+  if (!deviceId) {
+    if (lower.includes('compressor')) deviceId = 'compressor-02';
+    else if (lower.includes('cnc') || lower.includes('mill')) deviceId = 'cnc-mill-03';
+    else if (lower.includes('boiler')) deviceId = 'boiler-04';
+    else deviceId = 'turbine-01';
+  }
+
+  // Match metric
+  let metric = 'temperature';
+  for (const m of METRIC_KEYWORDS) {
+    if (m.patterns.some((p) => lower.includes(p))) {
+      metric = m.key;
+      break;
+    }
+  }
+
+  // Match operator & numeric threshold
+  let operator = '>';
+  if (lower.includes('>=') || lower.includes('at least')) operator = '>=';
+  else if (lower.includes('<=') || lower.includes('at most')) operator = '<=';
+  else if (lower.includes('<') || lower.includes('below') || lower.includes('under')) operator = '<';
+
+  const numMatch = text.match(/(-?\d+(?:\.\d+)?)\s*(?:°c|c|kpa|mm\/s|rpm|kw)?/i);
+  const thresholdValue = numMatch ? Number(numMatch[1]) : metric === 'vibration' ? 4 : 80;
+
+  const useWebhook = lower.includes('webhook') || lower.includes('http') || lower.includes('api');
+  const useMovingAvg = lower.includes('average') || lower.includes('avg') || lower.includes('smooth');
+
+  const ts = Date.now();
+  const sensorId = `ai-src-${ts}`;
+  const mavgId = `ai-mavg-${ts}`;
+  const threshId = `ai-thresh-${ts}`;
+  const actionId = `ai-act-${ts}`;
+
+  const nodes = [
+    {
+      id: sensorId,
+      type: 'sensorSource',
+      position: { x: 60, y: 150 },
+      data: { label: `${deviceId} (${metric})`, deviceId, metric }
+    }
+  ];
+
+  const edges = [];
+  let prevId = sensorId;
+  let nextX = 350;
+
+  if (useMovingAvg) {
+    nodes.push({
+      id: mavgId,
+      type: 'movingAverage',
+      position: { x: nextX, y: 150 },
+      data: { label: 'Smooth Average (5)', windowSize: 5 }
+    });
+    edges.push({ id: `ai-e1-${ts}`, source: prevId, target: mavgId, type: 'glowing' });
+    prevId = mavgId;
+    nextX += 290;
+  }
+
+  nodes.push({
+    id: threshId,
+    type: 'threshold',
+    position: { x: nextX, y: 150 },
+    data: {
+      label: `${metric} ${operator} ${thresholdValue}`,
+      operator,
+      thresholdValue,
+      cooldownMs: 3000
+    }
+  });
+  edges.push({ id: `ai-e2-${ts}`, source: prevId, target: threshId, type: 'glowing' });
+  nextX += 290;
+
+  if (useWebhook) {
+    nodes.push({
+      id: actionId,
+      type: 'webhookAction',
+      position: { x: nextX, y: 150 },
+      data: {
+        label: 'Webhook Trigger',
+        url: '/api/webhooks/test-receiver',
+        method: 'POST',
+        severity: 'critical',
+        cooldownMs: 3000,
+        messageTemplate: `ALERT [{{ruleName}}]: {{deviceId}} ${metric} = {{value}}`
+      }
+    });
+  } else {
+    nodes.push({
+      id: actionId,
+      type: 'smsAlert',
+      position: { x: nextX, y: 150 },
+      data: {
+        label: 'SMS Alert',
+        phoneNumber: '+1-555-0199',
+        severity: 'critical',
+        cooldownMs: 3000,
+        messageTemplate: `ALERT [{{ruleName}}]: {{deviceId}} ${metric} = {{value}}`
+      }
+    });
+  }
+  edges.push({ id: `ai-e3-${ts}`, source: threshId, target: actionId, type: 'glowing' });
+
+  const name = `${deviceId} ${metric} ${operator} ${thresholdValue}`;
+  return {
+    ruleId: null,
+    name,
+    description: `Generated by NexusFlow Assistant (${useWebhook ? 'Webhook' : 'Mock SMS'})`,
+    running: false,
+    graph: { nodes, edges }
+  };
+}
+
+/**
+ * Collects live plant state from MongoDB, devices, rules, alerts, and runtime metrics.
+ */
+async function gatherPlantContext() {
+  const { alerts } = getCollections();
+  const [devices, rules, recentAlerts, unreadCount, criticalCount, dbHealth, storage] =
+    await Promise.all([
+      listDevices(),
+      listRules(),
+      alerts.find({}).sort({ createdAt: -1 }).limit(8).toArray(),
+      alerts.countDocuments({ read: { $ne: true } }),
+      alerts.countDocuments({ severity: 'critical', resolved: { $ne: true } }),
+      getDbHealth(),
+      getTimeSeriesStats()
+    ]);
+
+  return {
+    devices,
+    rules,
+    recentAlerts,
+    alertCounts: { unread: unreadCount, criticalOpen: criticalCount },
+    dbHealth,
+    storage,
+    ingestion: getIngestionMetrics(),
+    simulator: getSimulatorStatus(),
+    activePipelines: getActivePipelineCount(),
+    wsClients: getConnectedClientCount()
+  };
+}
+
+function buildLocalReply(message, ctx) {
+  const lower = String(message || '').toLowerCase();
+  const actions = [];
+
+  // 1. Rule drafting intent
+  const ruleDraft = parseRuleIntent(message, ctx.devices);
+  if (ruleDraft) {
+    return {
+      reply:
+        `I drafted a rule **"${ruleDraft.name}"** (${ruleDraft.graph.nodes.length} blocks). ` +
+        `Click **Open Draft in Rule Builder** below to review the nodes and turn it on.`,
+      ruleDraft,
+      actions: [{ type: 'load_rule_draft', label: 'Open Draft in Rule Builder' }],
+      suggestions: ['Show all active rules', 'What is the plant status?']
+    };
+  }
+
+  // 2. Specific device query
+  const mentionedDevice = ctx.devices.find(
+    (d) =>
+      lower.includes(d.deviceId.toLowerCase()) ||
+      lower.includes((d.name || '').toLowerCase())
+  );
+  if (mentionedDevice) {
+    const m = mentionedDevice.latestMetrics;
+    const metricsSummary = m
+      ? `Temp: **${m.temperature ?? '--'}°C**, Pressure: **${m.pressure ?? '--'} kPa**, Vibration: **${m.vibration ?? '--'} mm/s**, RPM: **${m.rpm ?? '--'}**`
+      : 'No telemetry points recorded yet';
+    return {
+      reply:
+        `**${mentionedDevice.name}** (\`${mentionedDevice.deviceId}\`) is currently **${mentionedDevice.status.toUpperCase()}** at ${mentionedDevice.location}.\n` +
+        `• Latest readings: ${metricsSummary}\n` +
+        `• Stored samples: ${mentionedDevice.sampleCount.toLocaleString()}\n` +
+        `• Last communication: ${mentionedDevice.lastSeen ? new Date(mentionedDevice.lastSeen).toLocaleString() : 'Never'}`,
+      actions: [
+        { type: 'navigate', page: 'devices', label: 'View Devices' },
+        { type: 'navigate', page: 'telemetry', label: 'Open Live Data' }
+      ],
+      suggestions: [`Create rule: ${mentionedDevice.deviceId} temp > 85 SMS`, 'Show recent alerts']
+    };
+  }
+
+  // 3. Alerts / anomalies query
+  if (/\b(alert|alerts|critical|warning|alarm|anomal|sms|webhook)\b/.test(lower)) {
+    if (ctx.recentAlerts.length === 0) {
+      return {
+        reply:
+          `There are **0 alerts** recorded right now. ` +
+          `${ctx.simulator.running ? 'Sensors are streaming normally.' : 'Start the sensor simulator and trigger a heat spike to test alerting.'}`,
+        actions: ctx.simulator.running
+          ? [{ type: 'inject_spike', label: 'Trigger Test Heat Spike' }]
+          : [
+              { type: 'start_sim', label: 'Start Sensors' },
+              { type: 'inject_spike', label: 'Trigger Test Heat Spike' }
+            ],
+        suggestions: ['What is the plant status?', 'Show active rules']
+      };
+    }
+
+    const lines = ctx.recentAlerts.slice(0, 4).map(
+      (a) =>
+        `• [${a.severity.toUpperCase()}] **${a.deviceId}**: ${a.message} (${new Date(a.createdAt).toLocaleTimeString([], { hour12: false })})`
+    );
+    return {
+      reply:
+        `You have **${ctx.alertCounts.unread} unread** alerts (**${ctx.alertCounts.criticalOpen} open critical**). Latest alerts:\n` +
+        lines.join('\n'),
+      actions: [{ type: 'navigate', page: 'alerts', label: 'Open Alert Center' }],
+      suggestions: ['Which devices are online?', 'Show system health']
+    };
+  }
+
+  // 4. Rules query
+  if (/\b(rule|rules|pipeline|automation|rxjs)\b/.test(lower)) {
+    const runningRules = ctx.rules.filter((r) => r.running);
+    const listText = ctx.rules
+      .slice(0, 5)
+      .map((r) => `• **${r.name}** — ${r.running ? 'Running' : 'Stopped'} (${(r.targetDevices || []).join(', ') || 'All'})`)
+      .join('\n');
+
+    return {
+      reply:
+        `You have **${runningRules.length} running** out of **${ctx.rules.length} total** rules:\n` +
+        (listText || '• No rules created yet.'),
+      actions: [
+        { type: 'navigate', page: 'builder', label: 'Open Rule Builder' },
+        { type: 'navigate', page: 'rules', label: 'Manage All Rules' }
+      ],
+      suggestions: ['Create rule: boiler-04 temp > 85 SMS', 'Show recent alerts']
+    };
+  }
+
+  // 5. Devices online/offline query
+  if (/\b(device|devices|sensor|sensors|online|offline|machine|machines)\b/.test(lower)) {
+    const online = ctx.devices.filter((d) => d.online);
+    const offline = ctx.devices.filter((d) => !d.online);
+    const rows = ctx.devices
+      .map((d) => `• **${d.deviceId}** (${d.deviceType}): **${d.status}**`)
+      .join('\n');
+
+    if (!ctx.simulator.running) {
+      actions.push({ type: 'start_sim', label: 'Start Sensors' });
+    }
+    actions.push({ type: 'navigate', page: 'devices', label: 'Open Devices Page' });
+
+    return {
+      reply:
+        `**${online.length} online**, **${offline.length} offline** (${ctx.devices.length} registered devices):\n` +
+        rows,
+      actions,
+      suggestions: ['Check turbine-01 readings', 'Show recent alerts']
+    };
+  }
+
+  // 6. System health / MongoDB / throughput query
+  if (/\b(health|mongo|mongodb|database|storage|ws|websocket|system|status|overview|summary)\b/.test(lower)) {
+    const onlineCount = ctx.devices.filter((d) => d.online).length;
+    if (!ctx.simulator.running) {
+      actions.push({ type: 'start_sim', label: 'Start Sensors' });
+    }
+    actions.push({ type: 'navigate', page: 'health', label: 'Open System Status' });
+
+    return {
+      reply:
+        `**Plant & System Summary**\n` +
+        `• **Devices:** ${onlineCount}/${ctx.devices.length} online\n` +
+        `• **Active Rules:** ${ctx.activePipelines} running (${ctx.rules.length} saved)\n` +
+        `• **Alerts:** ${ctx.alertCounts.criticalOpen} open critical, ${ctx.alertCounts.unread} unread\n` +
+        `• **MongoDB:** ${ctx.dbHealth.connected ? `Connected (v${ctx.dbHealth.version}, ${ctx.dbHealth.latencyMs}ms ping)` : 'Disconnected'}\n` +
+        `• **Time-Series Data:** ${ctx.storage.count.toLocaleString()} points (${ctx.storage.compressionRatio}x compression)\n` +
+        `• **Live Throughput:** ${ctx.ingestion.writesPerSec.toLocaleString()} readings/sec`,
+      actions,
+      suggestions: ['Show recent critical alerts', 'Create rule: compressor-02 pressure > 150 webhook']
+    };
+  }
+
+  // 7. Default helpful assistant response
+  return {
+    reply:
+      `Hi! I'm your **NexusFlow Operations Assistant**. I can read live plant telemetry, check devices & alerts, or draft visual rules for you.\n\n` +
+      `Right now: **${ctx.devices.filter((d) => d.online).length}/${ctx.devices.length}** devices are online, **${ctx.activePipelines}** rules are running, and **${ctx.alertCounts.criticalOpen}** critical alerts are open.`,
+    actions: [
+      ...(!ctx.simulator.running ? [{ type: 'start_sim', label: 'Start Live Sensors' }] : []),
+      { type: 'navigate', page: 'builder', label: 'Open Rule Builder' }
+    ],
+    suggestions: [
+      'What is the plant status?',
+      'Check turbine-01 readings',
+      'Show recent alerts',
+      'Create rule: boiler-04 temp > 85 SMS'
+    ]
+  };
+}
+
+async function callGeminiWithPlantContext(message, history, ctx, user) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  const systemContext = {
+    operator: user?.name || 'Operator',
+    devices: ctx.devices.map((d) => ({
+      deviceId: d.deviceId,
+      status: d.status,
+      location: d.location,
+      latestMetrics: d.latestMetrics
+    })),
+    rules: ctx.rules.map((r) => ({ name: r.name, running: r.running, devices: r.targetDevices })),
+    recentAlerts: ctx.recentAlerts.slice(0, 5).map((a) => ({
+      deviceId: a.deviceId,
+      severity: a.severity,
+      message: a.message,
+      createdAt: a.createdAt
+    })),
+    system: {
+      mongodbConnected: ctx.dbHealth.connected,
+      telemetryCount: ctx.storage.count,
+      writesPerSec: ctx.ingestion.writesPerSec,
+      simulatorRunning: ctx.simulator.running
+    }
+  };
+
+  const promptText =
+    `You are the NexusFlow Industrial IoT Assistant helping ${systemContext.operator}. ` +
+    `Answer concisely using ONLY this real-time plant state (never invent sensor values or device statuses):\n` +
+    `${JSON.stringify(systemContext)}\n\n` +
+    `Recent chat:\n${(history || [])
+      .slice(-6)
+      .map((m) => `${m.role}: ${m.text}`)
+      .join('\n')}\n` +
+    `User: ${message}`;
+
+  const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: promptText }] }]
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const data = await res.json();
+  const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  return replyText ? replyText.trim() : null;
+}
+
+/**
+ * Answers an operator chat prompt using live plant context (Gemini AI if configured, otherwise local rule/telemetry engine).
+ */
+export async function askAssistant({ message, history = [], user }) {
+  const cleanMsg = String(message || '').trim();
+  if (!cleanMsg) {
+    const err = new Error('Please enter a message for the assistant.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const ctx = await gatherPlantContext();
+  const localResult = buildLocalReply(cleanMsg, ctx);
+
+  // If user asked to draft a rule, always return the structured ruleDraft so the UI button works
+  if (localResult.ruleDraft) {
+    return {
+      ...localResult,
+      mode: process.env.GEMINI_API_KEY ? 'gemini-ai' : 'local-engine',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const geminiReply = await callGeminiWithPlantContext(cleanMsg, history, ctx, user);
+      if (geminiReply) {
+        return {
+          reply: geminiReply,
+          mode: 'gemini-ai',
+          actions: localResult.actions || [],
+          suggestions: localResult.suggestions || [],
+          timestamp: new Date().toISOString()
+        };
+      }
+    } catch {
+      // Fall back cleanly to local engine
+    }
+  }
+
+  return {
+    ...localResult,
+    mode: 'local-engine',
+    timestamp: new Date().toISOString()
+  };
+}

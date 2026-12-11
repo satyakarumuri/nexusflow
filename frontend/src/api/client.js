@@ -26,6 +26,10 @@ export function setAuthSession(token, user) {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
+export function updateStoredUser(user) {
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
 export function clearAuthSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
@@ -43,7 +47,11 @@ async function request(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && !url.startsWith('/api/auth/login') && !url.startsWith('/api/auth/signup')) {
+    if (
+      res.status === 401 &&
+      !url.startsWith('/api/auth/login') &&
+      !url.startsWith('/api/auth/signup')
+    ) {
       clearAuthSession();
       onUnauthorizedCallback?.();
     }
@@ -52,19 +60,45 @@ async function request(url, options = {}) {
   return data;
 }
 
+function buildQuery(params = {}) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      qs.set(k, String(v));
+    }
+  }
+  const s = qs.toString();
+  return s ? `?${s}` : '';
+}
+
 export const api = {
-  // Auth
+  // Auth & Profile
   signup: (payload) =>
-    request('/api/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }),
+    request('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) =>
-    request('/api/auth/login', {
-      method: 'POST',
+    request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  me: () => request('/api/auth/me'),
+  updateProfile: (payload) =>
+    request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  changePassword: (payload) =>
+    request('/api/auth/password', { method: 'PUT', body: JSON.stringify(payload) }),
+  updatePreferences: (payload) =>
+    request('/api/auth/preferences', { method: 'PUT', body: JSON.stringify(payload) }),
+  getSession: () => request('/api/auth/session'),
+
+  // Devices
+  listDevices: (params) => request(`/api/devices${buildQuery(params)}`),
+  getDeviceDetails: (deviceId, limit = 80) =>
+    request(`/api/devices/${encodeURIComponent(deviceId)}?limit=${limit}`),
+  createDevice: (payload) =>
+    request('/api/devices', { method: 'POST', body: JSON.stringify(payload) }),
+  updateDevice: (deviceId, payload) =>
+    request(`/api/devices/${encodeURIComponent(deviceId)}`, {
+      method: 'PUT',
       body: JSON.stringify(payload)
     }),
-  me: () => request('/api/auth/me'),
+  deleteDevice: (deviceId) =>
+    request(`/api/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' }),
 
   // Rules
   listRules: () => request('/api/rules'),
@@ -75,6 +109,7 @@ export const api = {
     }),
   deployRule: (ruleId) => request(`/api/rules/${ruleId}/deploy`, { method: 'POST' }),
   stopRule: (ruleId) => request(`/api/rules/${ruleId}/stop`, { method: 'POST' }),
+  duplicateRule: (ruleId) => request(`/api/rules/${ruleId}/duplicate`, { method: 'POST' }),
   deleteRule: (ruleId) => request(`/api/rules/${ruleId}`, { method: 'DELETE' }),
   previewCompile: (graph) =>
     request('/api/rules/compile-preview', {
@@ -82,9 +117,10 @@ export const api = {
       body: JSON.stringify({ graph })
     }),
 
-  // Telemetry & Stats
-  getRecentTelemetry: (deviceId = 'turbine-01', limit = 60) =>
-    request(`/api/telemetry/recent?deviceId=${encodeURIComponent(deviceId)}&limit=${limit}`),
+  // Telemetry & Analytics
+  getRecentTelemetry: (deviceId = 'turbine-01', limit = 60, range) =>
+    request(`/api/telemetry/recent${buildQuery({ deviceId, limit, range })}`),
+  getAnalytics: (params) => request(`/api/telemetry/analytics${buildQuery(params)}`),
   getStats: () => request('/api/telemetry/stats'),
   ingestTelemetry: (readings) =>
     request('/api/telemetry', {
@@ -93,13 +129,37 @@ export const api = {
     }),
 
   // Alerts & Webhooks
-  getAlerts: (limit = 50) => request(`/api/alerts?limit=${limit}`),
+  getAlerts: (paramsOrLimit = 100) => {
+    const params =
+      typeof paramsOrLimit === 'number' ? { limit: paramsOrLimit } : paramsOrLimit || {};
+    return request(`/api/alerts${buildQuery(params)}`);
+  },
+  markAlertRead: (alertId, read = true) =>
+    request(`/api/alerts/${encodeURIComponent(alertId)}/read`, {
+      method: 'PATCH',
+      body: JSON.stringify({ read })
+    }),
+  resolveAlert: (alertId, resolved = true) =>
+    request(`/api/alerts/${encodeURIComponent(alertId)}/resolve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ resolved })
+    }),
+  markAllAlertsRead: () => request('/api/alerts/mark-all-read', { method: 'POST' }),
   clearAlerts: () => request('/api/alerts', { method: 'DELETE' }),
   getTestWebhooks: () => request('/api/webhooks/test-receiver'),
 
+  // Activities, Assistant & System Health
+  listActivities: (params) => request(`/api/activities${buildQuery(params)}`),
+  chatAssistant: (payload) =>
+    request('/api/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  getSystemHealth: () => request('/api/system/health'),
+
   // Simulator
   getSimulatorStatus: () => request('/api/simulator/status'),
-  startSimulator: (intervalMs = 450) =>
+  startSimulator: (intervalMs = 500) =>
     request('/api/simulator/start', {
       method: 'POST',
       body: JSON.stringify({ intervalMs })

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { getCollections } from '../config/db.js';
+import { recordActivity } from './activityService.js';
 
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -109,12 +110,23 @@ export function verifyAuthToken(token) {
   return claims;
 }
 
+const DEFAULT_PREFERENCES = {
+  alertNotifications: true,
+  criticalOnly: false,
+  theme: 'light',
+  defaultRange: '1h'
+};
+
 function sanitizeUser(doc) {
   return {
     userId: doc.userId,
     name: doc.name,
     email: doc.email,
     role: doc.role,
+    phone: doc.phone || '',
+    company: doc.company || '',
+    avatarUrl: doc.avatarUrl || '',
+    preferences: { ...DEFAULT_PREFERENCES, ...(doc.preferences || {}) },
     createdAt: doc.createdAt
   };
 }
@@ -156,6 +168,10 @@ export async function signupUser({ name, email, password, role = 'Floor Manager'
     name: cleanName,
     email: cleanEmail,
     role: cleanRole,
+    phone: '',
+    company: '',
+    avatarUrl: '',
+    preferences: { ...DEFAULT_PREFERENCES },
     passwordHash: hashPassword(String(password)),
     createdAt: new Date()
   };
@@ -167,6 +183,15 @@ export async function signupUser({ name, email, password, role = 'Floor Manager'
     email: user.email,
     name: user.name,
     role: user.role
+  });
+
+  await recordActivity({
+    type: 'user.signup',
+    category: 'auth',
+    title: `Account registered: ${user.name}`,
+    description: `${user.email} (${user.role})`,
+    actor: user.email,
+    entityId: user.userId
   });
 
   return { user, token };
@@ -199,6 +224,15 @@ export async function loginUser({ email, password }) {
     role: user.role
   });
 
+  await recordActivity({
+    type: 'user.login',
+    category: 'auth',
+    title: `User signed in: ${user.name}`,
+    description: `${user.email} authenticated via password`,
+    actor: user.email,
+    entityId: user.userId
+  });
+
   return { user, token };
 }
 
@@ -209,4 +243,126 @@ export async function getUserById(userId) {
   const { users } = getCollections();
   const userDoc = await users.findOne({ userId });
   return userDoc ? sanitizeUser(userDoc) : null;
+}
+
+/**
+ * Updates profile information (name, role, phone, company, avatarUrl) for an authenticated user.
+ */
+export async function updateUserProfile(userId, updates = {}) {
+  const { users } = getCollections();
+  const existing = await users.findOne({ userId });
+  if (!existing) {
+    const err = new Error('User account not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const nextName =
+    updates.name !== undefined ? String(updates.name).trim() : existing.name;
+  if (nextName.length < 2) {
+    const err = new Error('Full name must be at least 2 characters.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const patch = {
+    name: nextName,
+    role:
+      updates.role !== undefined ? String(updates.role).trim() || existing.role : existing.role,
+    phone: updates.phone !== undefined ? String(updates.phone).trim() : existing.phone || '',
+    company:
+      updates.company !== undefined ? String(updates.company).trim() : existing.company || '',
+    avatarUrl:
+      updates.avatarUrl !== undefined
+        ? String(updates.avatarUrl).trim()
+        : existing.avatarUrl || '',
+    updatedAt: new Date()
+  };
+
+  await users.updateOne({ userId }, { $set: patch });
+  const updated = await users.findOne({ userId });
+  const user = sanitizeUser(updated);
+
+  await recordActivity({
+    type: 'user.profile_updated',
+    category: 'auth',
+    title: `Profile updated: ${user.name}`,
+    description: `Updated personal details for ${user.email}`,
+    actor: user.email,
+    entityId: user.userId
+  });
+
+  return user;
+}
+
+/**
+ * Changes password after verifying current password.
+ */
+export async function changeUserPassword(userId, { currentPassword, newPassword }) {
+  if (!currentPassword || !newPassword) {
+    const err = new Error('Current and new passwords are required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (String(newPassword).length < 6) {
+    const err = new Error('New password must be at least 6 characters.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const { users } = getCollections();
+  const userDoc = await users.findOne({ userId });
+  if (!userDoc || !verifyPassword(String(currentPassword), userDoc.passwordHash)) {
+    const err = new Error('Current password is incorrect.');
+    err.statusCode = 401;
+    throw err;
+  }
+
+  await users.updateOne(
+    { userId },
+    { $set: { passwordHash: hashPassword(String(newPassword)), updatedAt: new Date() } }
+  );
+
+  await recordActivity({
+    type: 'user.password_changed',
+    category: 'auth',
+    title: `Password changed: ${userDoc.name}`,
+    description: `${userDoc.email} updated account password`,
+    actor: userDoc.email,
+    entityId: userDoc.userId
+  });
+
+  return { changed: true };
+}
+
+/**
+ * Persists user notification, appearance, and dashboard preferences in MongoDB.
+ */
+export async function updateUserPreferences(userId, prefs = {}) {
+  const { users } = getCollections();
+  const existing = await users.findOne({ userId });
+  if (!existing) {
+    const err = new Error('User account not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const merged = {
+    ...DEFAULT_PREFERENCES,
+    ...(existing.preferences || {}),
+    ...(prefs.alertNotifications !== undefined
+      ? { alertNotifications: Boolean(prefs.alertNotifications) }
+      : {}),
+    ...(prefs.criticalOnly !== undefined ? { criticalOnly: Boolean(prefs.criticalOnly) } : {}),
+    ...(prefs.theme === 'dark' || prefs.theme === 'light' ? { theme: prefs.theme } : {}),
+    ...(typeof prefs.defaultRange === 'string' ? { defaultRange: prefs.defaultRange } : {})
+  };
+
+  await users.updateOne(
+    { userId },
+    { $set: { preferences: merged, updatedAt: new Date() } }
+  );
+
+  const updated = await users.findOne({ userId });
+  return sanitizeUser(updated);
 }

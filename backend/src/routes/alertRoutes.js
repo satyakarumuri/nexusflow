@@ -6,10 +6,105 @@ const recentWebhookDeliveries = [];
 
 router.get('/', async (req, res) => {
   try {
-    const limit = Math.max(1, Math.min(500, Number.parseInt(req.query.limit || '50', 10) || 50));
+    const { severity, status, search, limit = '100' } = req.query;
+    const parsedLimit = Math.max(1, Math.min(500, Number.parseInt(limit, 10) || 100));
+
+    const query = {};
+    if (severity && severity !== 'all') {
+      query.severity = severity;
+    }
+    if (status === 'unread') {
+      query.read = { $ne: true };
+    } else if (status === 'read') {
+      query.read = true;
+    } else if (status === 'resolved') {
+      query.resolved = true;
+    } else if (status === 'open') {
+      query.resolved = { $ne: true };
+    }
+
+    if (search && search.trim()) {
+      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      query.$or = [
+        { message: regex },
+        { deviceId: regex },
+        { ruleName: regex },
+        { metric: regex }
+      ];
+    }
+
     const { alerts } = getCollections();
-    const docs = await alerts.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
-    res.json({ alerts: docs });
+    const [docs, totalCount, unreadCount, criticalCount] = await Promise.all([
+      alerts.find(query).sort({ createdAt: -1 }).limit(parsedLimit).toArray(),
+      alerts.countDocuments(),
+      alerts.countDocuments({ read: { $ne: true } }),
+      alerts.countDocuments({ severity: 'critical', resolved: { $ne: true } })
+    ]);
+
+    res.json({
+      alerts: docs,
+      summary: {
+        total: totalCount,
+        unread: unreadCount,
+        criticalOpen: criticalCount
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch('/:id/read', async (req, res) => {
+  try {
+    const { alerts } = getCollections();
+    const read = req.body?.read !== undefined ? Boolean(req.body.read) : true;
+    const result = await alerts.findOneAndUpdate(
+      { alertId: req.params.id },
+      { $set: { read, readAt: read ? new Date() : null } },
+      { returnDocument: 'after' }
+    );
+    if (!result) {
+      return res.status(404).json({ error: 'Alert not found.' });
+    }
+    res.json({ alert: result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch('/:id/resolve', async (req, res) => {
+  try {
+    const { alerts } = getCollections();
+    const resolved = req.body?.resolved !== undefined ? Boolean(req.body.resolved) : true;
+    const result = await alerts.findOneAndUpdate(
+      { alertId: req.params.id },
+      {
+        $set: {
+          resolved,
+          read: true,
+          resolvedAt: resolved ? new Date() : null,
+          resolvedBy: resolved ? req.user?.email || 'operator' : null
+        }
+      },
+      { returnDocument: 'after' }
+    );
+    if (!result) {
+      return res.status(404).json({ error: 'Alert not found.' });
+    }
+    res.json({ alert: result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/mark-all-read', async (req, res) => {
+  try {
+    const { alerts } = getCollections();
+    const result = await alerts.updateMany(
+      { read: { $ne: true } },
+      { $set: { read: true, readAt: new Date() } }
+    );
+    res.json({ modifiedCount: result.modifiedCount });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

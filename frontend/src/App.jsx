@@ -1,123 +1,102 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  Controls,
-  MiniMap,
-  addEdge,
-  useEdgesState,
-  useNodesState,
-  useReactFlow
-} from '@xyflow/react';
-import {
-  Activity,
-  BarChart3,
-  Code2,
-  Flame,
-  Layers,
-  LogOut,
-  Play,
-  Plus,
-  Rocket,
-  Square,
-  Trash2,
-  Wifi,
-  WifiOff,
-  Workflow
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ReactFlowProvider } from '@xyflow/react';
 
 import {
   api,
   clearAuthSession,
   getAuthToken,
   getStoredUser,
-  setUnauthorizedHandler
+  setUnauthorizedHandler,
+  updateStoredUser
 } from './api/client';
 import { useWebSocket } from './hooks/useWebSocket';
-import { nodeTypes } from './components/nodes';
-import { edgeTypes } from './components/edges/GlowingEdge';
-import { NodePalette } from './components/NodePalette';
-import { GraphInspector } from './components/GraphInspector';
-import { LiveDashboard } from './components/LiveDashboard';
-import { AlertFeed } from './components/AlertFeed';
 import { AuthPage } from './components/AuthPage';
-import { PIPELINE_PRESETS } from './data/presets';
+import { AppShell } from './components/layout/AppShell';
+import { ConfirmDialog } from './components/common/ConfirmDialog';
+import { AssistantWidget } from './components/AssistantWidget';
 
-function NexusFlowWorkspace({ user, onLogout }) {
-  const { screenToFlowPosition } = useReactFlow();
+import { DashboardOverviewPage } from './pages/DashboardOverviewPage';
+import { DevicesPage } from './pages/DevicesPage';
+import { LiveTelemetryPage } from './pages/LiveTelemetryPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { RuleBuilderPage } from './pages/RuleBuilderPage';
+import { RulesManagementPage } from './pages/RulesManagementPage';
+import { AlertsPage } from './pages/AlertsPage';
+import { ActivityLogsPage } from './pages/ActivityLogsPage';
+import { SystemHealthPage } from './pages/SystemHealthPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { SettingsPage } from './pages/SettingsPage';
 
-  const [rules, setRules] = useState([]);
-  const [currentRuleId, setCurrentRuleId] = useState(null);
-  const [ruleName, setRuleName] = useState('Turbine Overheat Protection');
-  const [ruleRunning, setRuleRunning] = useState(false);
-
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-
-  const [viewMode, setViewMode] = useState('split'); // 'canvas' | 'dashboard' | 'split'
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+function NexusFlowPlatform({ user, onUserUpdated, onLogout }) {
+  const [activePage, setActivePage] = useState('overview');
   const [banner, setBanner] = useState(null);
 
-  const [selectedDevice, setSelectedDevice] = useState('turbine-01');
-  const [selectedMetric, setSelectedMetric] = useState('temperature');
-  const [telemetryByDevice, setTelemetryByDevice] = useState({});
+  const [devices, setDevices] = useState([]);
+  const [rules, setRules] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [alertSummary, setAlertSummary] = useState({ total: 0, unread: 0, criticalOpen: 0 });
+  const [activities, setActivities] = useState([]);
+  const [telemetryByDevice, setTelemetryByDevice] = useState({});
+  const [analytics, setAnalytics] = useState(null);
   const [stats, setStats] = useState(null);
   const [simRunning, setSimRunning] = useState(false);
 
-  const edgeTimersRef = useRef(new Map());
-  const nodeTimersRef = useRef(new Map());
+  const [selectedDeviceForDetail, setSelectedDeviceForDetail] = useState(null);
+  const [builderActiveRule, setBuilderActiveRule] = useState(null);
+  const [latestEdgePulse, setLatestEdgePulse] = useState(null);
+  const [builderDirty, setBuilderDirty] = useState(false);
+  const [pendingNavPage, setPendingNavPage] = useState(null);
 
-  const showBanner = useCallback((type, text) => {
+  const notify = useCallback((type, text) => {
     setBanner({ type, text });
     setTimeout(() => {
       setBanner((prev) => (prev?.text === text ? null : prev));
     }, 4500);
   }, []);
 
-  const loadRuleIntoCanvas = useCallback(
-    (rule) => {
-      setCurrentRuleId(rule.ruleId);
-      setRuleName(rule.name);
-      setRuleRunning(Boolean(rule.running));
-      setNodes(rule.graph?.nodes || []);
-      setEdges(
-        (rule.graph?.edges || []).map((e) => ({
-          ...e,
-          type: e.type || 'glowing'
-        }))
-      );
-    },
-    [setEdges, setNodes]
-  );
+  const refreshDevices = useCallback(async () => {
+    const res = await api.listDevices();
+    setDevices(res.devices || []);
+    return res.devices || [];
+  }, []);
 
-  // Initial data hydration
+  const refreshRules = useCallback(async () => {
+    const res = await api.listRules();
+    setRules(res.rules || []);
+    return res.rules || [];
+  }, []);
+
+  const refreshAlerts = useCallback(async () => {
+    const res = await api.getAlerts({ limit: 150 });
+    setAlerts(res.alerts || []);
+    if (res.summary) setAlertSummary(res.summary);
+  }, []);
+
+  // Hydrate initial platform state from real backend APIs
   useEffect(() => {
-    async function bootstrap() {
+    async function hydrate() {
       try {
-        const [rulesRes, alertsRes, statsRes, simRes, recentRes] = await Promise.all([
-          api.listRules(),
-          api.getAlerts(50),
-          api.getStats(),
-          api.getSimulatorStatus(),
-          api.getRecentTelemetry('turbine-01', 60)
-        ]);
+        const [devRes, rulesRes, alertsRes, actRes, statsRes, simRes, recentRes, analyticsRes] =
+          await Promise.all([
+            api.listDevices(),
+            api.listRules(),
+            api.getAlerts({ limit: 150 }),
+            api.listActivities({ limit: 80 }),
+            api.getStats(),
+            api.getSimulatorStatus(),
+            api.getRecentTelemetry('turbine-01', 60),
+            api.getAnalytics({ range: 'daily', deviceId: 'all' })
+          ]);
 
-        const loadedRules = rulesRes.rules || [];
-        setRules(loadedRules);
-        if (loadedRules.length > 0) {
-          loadRuleIntoCanvas(loadedRules[0]);
-        } else {
-          const starter = PIPELINE_PRESETS[0];
-          setRuleName(starter.name);
-          setNodes(starter.graph.nodes);
-          setEdges(starter.graph.edges);
-        }
-
+        setDevices(devRes.devices || []);
+        setRules(rulesRes.rules || []);
         setAlerts(alertsRes.alerts || []);
+        if (alertsRes.summary) setAlertSummary(alertsRes.summary);
+        setActivities(actRes.activities || []);
         setStats(statsRes);
         setSimRunning(Boolean(simRes.running));
+        setAnalytics(analyticsRes);
+
         if (recentRes.readings?.length) {
           setTelemetryByDevice((prev) => ({
             ...prev,
@@ -125,261 +104,96 @@ function NexusFlowWorkspace({ user, onLogout }) {
           }));
         }
       } catch (err) {
-        showBanner('error', `Backend connection error: ${err.message}`);
+        notify('error', `Failed to load platform data: ${err.message}`);
       }
     }
-    bootstrap();
-  }, [loadRuleIntoCanvas, setEdges, setNodes, showBanner]);
+    hydrate();
+  }, [notify]);
 
-  // Fetch recent telemetry when user switches dashboard device
-  useEffect(() => {
-    api
-      .getRecentTelemetry(selectedDevice, 60)
-      .then((res) => {
-        if (res.readings?.length) {
-          setTelemetryByDevice((prev) => ({
-            ...prev,
-            [selectedDevice]: res.readings
-          }));
-        }
-      })
-      .catch(() => {});
-  }, [selectedDevice]);
-
-  // WebSocket live stream handlers
+  // WebSocket event handlers
   const handleTelemetry = useCallback((pt) => {
     setTelemetryByDevice((prev) => {
       const existing = prev[pt.deviceId] || [];
       const next = [...existing, pt];
-      if (next.length > 80) next.shift();
+      if (next.length > 120) next.shift();
       return { ...prev, [pt.deviceId]: next };
     });
+
+    setDevices((prev) =>
+      prev.map((d) =>
+        d.deviceId === pt.deviceId
+          ? {
+              ...d,
+              online: true,
+              status: 'online',
+              lastSeen: pt.timestamp,
+              latestMetrics: pt.metrics,
+              sampleCount: (d.sampleCount || 0) + 1
+            }
+          : d
+      )
+    );
   }, []);
 
-  const handleEdgePulse = useCallback(
-    (pulse) => {
-      // Glow the wire
-      setEdges((eds) =>
-        eds.map((edge) =>
-          edge.id === pulse.edgeId
-            ? { ...edge, data: { ...edge.data, glowing: true, lastValue: pulse.value } }
-            : edge
-        )
-      );
+  const handleEdgePulse = useCallback((pulse) => {
+    setLatestEdgePulse(pulse);
+  }, []);
 
-      if (edgeTimersRef.current.has(pulse.edgeId)) {
-        clearTimeout(edgeTimersRef.current.get(pulse.edgeId));
-      }
-      edgeTimersRef.current.set(
-        pulse.edgeId,
-        setTimeout(() => {
-          setEdges((eds) =>
-            eds.map((edge) =>
-              edge.id === pulse.edgeId
-                ? { ...edge, data: { ...edge.data, glowing: false } }
-                : edge
-            )
-          );
-        }, 650)
-      );
+  const handleAlert = useCallback(
+    (alert) => {
+      setAlerts((prev) => [alert, ...prev].slice(0, 150));
+      setAlertSummary((prev) => ({
+        total: (prev?.total || 0) + 1,
+        unread: (prev?.unread || 0) + 1,
+        criticalOpen:
+          (prev?.criticalOpen || 0) + (alert.severity === 'critical' ? 1 : 0)
+      }));
 
-      // Pulse the connected nodes with latest reading badge
-      setNodes((nds) =>
-        nds.map((node) => {
-          if (node.id === pulse.sourceNodeId || node.id === pulse.targetNodeId) {
-            return {
-              ...node,
-              data: { ...node.data, pulsing: true, lastValue: pulse.value }
-            };
-          }
-          return node;
-        })
-      );
-
-      for (const nid of [pulse.sourceNodeId, pulse.targetNodeId]) {
-        if (nodeTimersRef.current.has(nid)) {
-          clearTimeout(nodeTimersRef.current.get(nid));
+      const prefs = user?.preferences || {};
+      if (prefs.alertNotifications !== false) {
+        if (!prefs.criticalOnly || alert.severity === 'critical') {
+          notify('error', `${alert.deviceId}: ${alert.message}`);
         }
-        nodeTimersRef.current.set(
-          nid,
-          setTimeout(() => {
-            setNodes((nds) =>
-              nds.map((node) =>
-                node.id === nid ? { ...node, data: { ...node.data, pulsing: false } } : node
-              )
-            );
-          }, 550)
-        );
       }
     },
-    [setEdges, setNodes]
+    [notify, user]
   );
-
-  const handleAlert = useCallback((alert) => {
-    setAlerts((prev) => [alert, ...prev].slice(0, 100));
-  }, []);
 
   const handleStats = useCallback((nextStats) => {
     setStats(nextStats);
   }, []);
 
-  const { connected } = useWebSocket({
+  const handleActivity = useCallback((act) => {
+    setActivities((prev) => [act, ...prev].slice(0, 100));
+  }, []);
+
+  const { connected: wsConnected } = useWebSocket({
     onTelemetry: handleTelemetry,
     onEdgePulse: handleEdgePulse,
     onAlert: handleAlert,
-    onStats: handleStats
+    onStats: handleStats,
+    onActivity: handleActivity
   });
 
-  // Canvas drag & drop + connections
-  const onConnect = useCallback(
-    (params) =>
-      setEdges((eds) =>
-        addEdge(
-          {
-            ...params,
-            id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            type: 'glowing'
-          },
-          eds
-        )
-      ),
-    [setEdges]
-  );
-
-  const onDragOver = useCallback((event) => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-  }, []);
-
-  const onDrop = useCallback(
-    (event) => {
-      event.preventDefault();
-      const raw = event.dataTransfer.getData('application/nexusflow-node');
-      if (!raw) return;
-      const item = JSON.parse(raw);
-      const position = screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY
-      });
-
-      const newNode = {
-        id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: item.type,
-        position,
-        data: { ...item.defaultData }
-      };
-      setNodes((nds) => [...nds, newNode]);
-    },
-    [screenToFlowPosition, setNodes]
-  );
-
-  const handleAddNodeClick = useCallback(
-    (item) => {
-      const offset = (nodes.length % 6) * 32;
-      const newNode = {
-        id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: item.type,
-        position: { x: 140 + offset, y: 120 + offset },
-        data: { ...item.defaultData }
-      };
-      setNodes((nds) => [...nds, newNode]);
-    },
-    [nodes.length, setNodes]
-  );
-
-  const handleLoadPreset = useCallback(
-    (preset) => {
-      setCurrentRuleId(null);
-      setRuleName(preset.name);
-      setRuleRunning(false);
-      setNodes(preset.graph.nodes);
-      setEdges(preset.graph.edges);
-      showBanner('info', `Loaded "${preset.name}" template. Click Deploy RxJS to run it.`);
-    },
-    [setEdges, setNodes, showBanner]
-  );
-
-  const handleNewBlankRule = () => {
-    setCurrentRuleId(null);
-    setRuleName('New Telemetry Rule');
-    setRuleRunning(false);
-    setNodes([]);
-    setEdges([]);
-  };
-
-  const handleDeployRule = async () => {
-    try {
-      const cleanNodes = nodes.map((n) => ({
-        id: n.id,
-        type: n.type,
-        position: n.position,
-        data: { ...n.data, pulsing: undefined, lastValue: undefined }
-      }));
-      const cleanEdges = edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        type: e.type || 'glowing'
-      }));
-
-      const res = await api.saveRule({
-        ruleId: currentRuleId,
-        name: ruleName,
-        graph: { nodes: cleanNodes, edges: cleanEdges },
-        active: true
-      });
-
-      setCurrentRuleId(res.rule.ruleId);
-      setRuleRunning(true);
-      const listRes = await api.listRules();
-      setRules(listRes.rules || []);
-      showBanner(
-        'success',
-        `Compiled & deployed "${res.rule.name}" (${res.executionPlan.topoOrder.length} RxJS stages)`
-      );
-    } catch (err) {
-      showBanner('error', err.message);
-    }
-  };
-
-  const handleStopRule = async () => {
-    if (!currentRuleId) return;
-    try {
-      await api.stopRule(currentRuleId);
-      setRuleRunning(false);
-      const listRes = await api.listRules();
-      setRules(listRes.rules || []);
-      showBanner('info', `Stopped RxJS pipeline "${ruleName}".`);
-    } catch (err) {
-      showBanner('error', err.message);
-    }
-  };
-
-  const handleDeleteRule = async () => {
-    if (!currentRuleId) return;
-    try {
-      await api.deleteRule(currentRuleId);
-      const listRes = await api.listRules();
-      const remaining = listRes.rules || [];
-      setRules(remaining);
-      if (remaining.length > 0) {
-        loadRuleIntoCanvas(remaining[0]);
-      } else {
-        handleNewBlankRule();
+  const navigateTo = useCallback(
+    (pageId) => {
+      if (pageId === activePage) return;
+      if (activePage === 'builder' && builderDirty) {
+        setPendingNavPage(pageId);
+        return;
       }
-      showBanner('info', 'Rule deleted.');
-    } catch (err) {
-      showBanner('error', err.message);
-    }
-  };
+      setActivePage(pageId);
+    },
+    [activePage, builderDirty]
+  );
 
   const handleStartSim = async () => {
     try {
-      await api.startSimulator(450);
+      await api.startSimulator(500);
       setSimRunning(true);
-      showBanner('success', 'Hardware telemetry simulator streaming.');
+      notify('success', 'Hardware telemetry simulator started.');
     } catch (err) {
-      showBanner('error', err.message);
+      notify('error', err.message);
     }
   };
 
@@ -387,390 +201,245 @@ function NexusFlowWorkspace({ user, onLogout }) {
     try {
       await api.stopSimulator();
       setSimRunning(false);
-      showBanner('info', 'Hardware simulator paused.');
+      notify('info', 'Hardware simulator stopped.');
     } catch (err) {
-      showBanner('error', err.message);
+      notify('error', err.message);
     }
   };
 
-  const handleInjectSpike = async () => {
+  const handleInjectSpike = async (deviceId = 'turbine-01', metric = 'temperature') => {
     try {
       if (!simRunning) {
-        await api.startSimulator(450);
+        await api.startSimulator(500);
         setSimRunning(true);
       }
+      const targetMetric = metric === 'vibration' ? 'vibration' : 'temperature';
       await api.injectSpike({
-        deviceId: selectedDevice,
-        metric: selectedMetric === 'vibration' ? 'vibration' : 'temperature',
-        value: selectedMetric === 'vibration' ? 6.4 : 92,
+        deviceId,
+        metric: targetMetric,
+        value: targetMetric === 'vibration' ? 6.4 : 92,
         durationMs: 8000
       });
-      showBanner(
-        'info',
-        `Injected anomaly spike on ${selectedDevice}! Watch moving average & wires glow.`
-      );
+      notify('info', `Injected ${targetMetric} anomaly spike on ${deviceId} for 8s.`);
     } catch (err) {
-      showBanner('error', err.message);
+      notify('error', err.message);
     }
   };
 
-  const handleClearAlerts = async () => {
+  const handleMarkAlertRead = async (alertId) => {
     try {
-      await api.clearAlerts();
-      setAlerts([]);
+      await api.markAlertRead(alertId, true);
+      await refreshAlerts();
     } catch (err) {
-      showBanner('error', err.message);
+      notify('error', err.message);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.markAllAlertsRead();
+      await refreshAlerts();
+    } catch (err) {
+      notify('error', err.message);
+    }
+  };
+
+  const handleSelectSearchResult = (item) => {
+    if (item.kind === 'Device') {
+      setSelectedDeviceForDetail(item.id);
+      navigateTo('devices');
+    } else if (item.kind === 'Rule') {
+      setBuilderActiveRule(item.payload);
+      navigateTo('builder');
+    } else if (item.kind === 'Alert') {
+      navigateTo('alerts');
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', overflow: 'hidden' }}>
-      {/* Top Toolbar */}
-      <header
-        style={{
-          height: 56,
-          flexShrink: 0,
-          background: 'var(--bg-panel)',
-          borderBottom: '1px solid var(--border-subtle)',
-          padding: '0 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                background: 'linear-gradient(135deg, #06b6d4, #6366f1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Activity size={17} color="#fff" />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.02em' }}>NexusFlow</div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Visual IoT Rule Engine</div>
-            </div>
-          </div>
-
-          <div style={{ height: 24, width: 1, background: 'var(--border-subtle)' }} />
-
-          <select
-            value={currentRuleId || ''}
-            onChange={(e) => {
-              const found = rules.find((r) => r.ruleId === e.target.value);
-              if (found) loadRuleIntoCanvas(found);
-            }}
-            style={{
-              background: 'var(--bg-input)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: 7,
-              color: 'var(--text-primary)',
-              padding: '5px 10px',
-              fontSize: 12,
-              maxWidth: 200
-            }}
-          >
-            {!currentRuleId && <option value="">(Unsaved Draft)</option>}
-            {rules.map((r) => (
-              <option key={r.ruleId} value={r.ruleId}>
-                {r.running ? '● ' : '○ '}
-                {r.name}
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            value={ruleName}
-            onChange={(e) => setRuleName(e.target.value)}
-            placeholder="Pipeline Name"
-            style={{
-              background: 'var(--bg-input)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 7,
-              color: 'var(--text-primary)',
-              padding: '5px 10px',
-              fontSize: 12,
-              width: 190
-            }}
-          />
-
-          <button type="button" className="nf-btn" onClick={handleNewBlankRule} title="New blank pipeline">
-            <Plus size={13} /> New
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* View Mode Switcher */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'var(--bg-input)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 8,
-              padding: 2
-            }}
-          >
-            <TabBtn
-              active={viewMode === 'split'}
-              onClick={() => setViewMode('split')}
-              icon={Layers}
-              label="Split"
-            />
-            <TabBtn
-              active={viewMode === 'canvas'}
-              onClick={() => setViewMode('canvas')}
-              icon={Workflow}
-              label="Builder"
-            />
-            <TabBtn
-              active={viewMode === 'dashboard'}
-              onClick={() => setViewMode('dashboard')}
-              icon={BarChart3}
-              label="Telemetry"
-            />
-          </div>
-
-          <button type="button" className="nf-btn" onClick={() => setInspectorOpen(true)}>
-            <Code2 size={13} /> JSON
-          </button>
-
-          <button type="button" className="nf-btn nf-btn-primary" onClick={handleDeployRule}>
-            <Rocket size={13} /> {ruleRunning ? 'Update & Deploy' : 'Deploy RxJS'}
-          </button>
-
-          {ruleRunning && (
-            <button type="button" className="nf-btn nf-btn-danger" onClick={handleStopRule}>
-              <Square size={12} /> Stop
-            </button>
-          )}
-
-          {currentRuleId && (
-            <button
-              type="button"
-              className="nf-btn"
-              onClick={handleDeleteRule}
-              title="Delete saved rule"
-            >
-              <Trash2 size={13} />
-            </button>
-          )}
-
-          <div
-            className="mono"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 11,
-              padding: '4px 9px',
-              borderRadius: 999,
-              background: connected ? '#ecfdf5' : '#fff1f2',
-              border: `1px solid ${
-                connected ? '#6ee7b7' : '#fda4af'
-              }`,
-              color: connected ? '#047857' : '#be123c'
-            }}
-          >
-            {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
-            {connected ? 'LIVE' : 'OFFLINE'}
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              paddingLeft: 8,
-              borderLeft: '1px solid var(--border-subtle)'
-            }}
-          >
-            <div style={{ textAlign: 'right', lineHeight: 1.2 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
-                {user?.name || 'Operator'}
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                {user?.role || 'Floor Manager'}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="nf-btn"
-              onClick={onLogout}
-              title="Sign out"
-              style={{ padding: '5px 9px' }}
-            >
-              <LogOut size={13} />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Status Toast Banner */}
+    <AppShell
+      activePage={activePage}
+      onNavigate={navigateTo}
+      user={user}
+      onLogout={onLogout}
+      wsConnected={wsConnected}
+      simRunning={simRunning}
+      onStartSim={handleStartSim}
+      onStopSim={handleStopSim}
+      devices={devices}
+      rules={rules}
+      alerts={alerts}
+      unreadAlertsCount={alertSummary.unread || 0}
+      onMarkAlertRead={handleMarkAlertRead}
+      onMarkAllRead={handleMarkAllRead}
+      onSelectSearchResult={handleSelectSearchResult}
+    >
       {banner && (
         <div
           style={{
-            padding: '7px 16px',
+            padding: '9px 20px',
             fontSize: 12,
-            fontWeight: 500,
+            fontWeight: 600,
+            borderBottom: '1px solid var(--border-subtle)',
             background:
               banner.type === 'error'
-                ? '#fff1f2'
+                ? 'rgba(225, 29, 72, 0.1)'
                 : banner.type === 'success'
-                ? '#ecfdf5'
-                : '#ecfeff',
-            borderBottom: '1px solid var(--border-subtle)',
+                ? 'rgba(5, 150, 105, 0.1)'
+                : 'var(--accent-blue-soft)',
             color:
               banner.type === 'error'
-                ? '#be123c'
+                ? 'var(--accent-rose)'
                 : banner.type === 'success'
-                ? '#047857'
-                : '#0e7490',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
+                ? 'var(--accent-emerald)'
+                : 'var(--accent-blue)'
           }}
         >
-          <span>{banner.text}</span>
-          {!simRunning && banner.type === 'success' && (
-            <button type="button" className="nf-btn nf-btn-amber" onClick={handleStartSim} style={{ padding: '3px 9px' }}>
-              <Play size={11} /> Start Simulator Now
-            </button>
-          )}
+          {banner.text}
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
-        {viewMode !== 'dashboard' && (
-          <NodePalette onAddNode={handleAddNodeClick} onLoadPreset={handleLoadPreset} />
-        )}
+      {activePage === 'overview' && (
+        <DashboardOverviewPage
+          devices={devices}
+          rules={rules}
+          alerts={alerts}
+          alertSummary={alertSummary}
+          activities={activities}
+          telemetryByDevice={telemetryByDevice}
+          analytics={analytics}
+          stats={stats}
+          wsConnected={wsConnected}
+          simRunning={simRunning}
+          onStartSim={handleStartSim}
+          onStopSim={handleStopSim}
+          onInjectSpike={() => handleInjectSpike('turbine-01', 'temperature')}
+          onNavigate={navigateTo}
+        />
+      )}
 
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
-          {viewMode !== 'dashboard' && (
-            <div style={{ flex: viewMode === 'split' ? 1.15 : 1, position: 'relative', minHeight: 260 }}>
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={nodeTypes}
-                edgeTypes={edgeTypes}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onConnect={onConnect}
-                onDrop={onDrop}
-                onDragOver={onDragOver}
-                fitView
-                colorMode="light"
-              >
-                <Background gap={18} size={1} color="#cbd5e1" />
-                <Controls />
-                <MiniMap nodeColor="#0891b2" maskColor="rgba(241, 245, 249, 0.72)" />
-              </ReactFlow>
+      {activePage === 'devices' && (
+        <DevicesPage
+          devices={devices}
+          onRefreshDevices={refreshDevices}
+          notify={notify}
+          preselectedDeviceId={selectedDeviceForDetail}
+        />
+      )}
 
-              {/* Quick Floating Simulator Controls when in Builder-only view */}
-              {viewMode === 'canvas' && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 12,
-                    right: 12,
-                    display: 'flex',
-                    gap: 8,
-                    zIndex: 10
-                  }}
-                >
-                  {!simRunning ? (
-                    <button type="button" className="nf-btn nf-btn-primary" onClick={handleStartSim}>
-                      <Play size={13} /> Start Simulator
-                    </button>
-                  ) : (
-                    <button type="button" className="nf-btn nf-btn-danger" onClick={handleStopSim}>
-                      <Square size={13} /> Stop Simulator
-                    </button>
-                  )}
-                  <button type="button" className="nf-btn nf-btn-amber" onClick={handleInjectSpike}>
-                    <Flame size={13} /> Inject Spike
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+      {activePage === 'telemetry' && (
+        <LiveTelemetryPage
+          devices={devices}
+          telemetryByDevice={telemetryByDevice}
+          defaultRange={user?.preferences?.defaultRange || '1h'}
+          simRunning={simRunning}
+          onStartSim={handleStartSim}
+          onStopSim={handleStopSim}
+          onInjectSpike={handleInjectSpike}
+        />
+      )}
 
-          {viewMode !== 'canvas' && (
-            <div
-              style={{
-                flex: viewMode === 'split' ? 0.95 : 1,
-                borderTop: viewMode === 'split' ? '1px solid var(--border-subtle)' : 'none',
-                minHeight: 0,
-                overflow: 'hidden'
-              }}
-            >
-              <LiveDashboard
-                telemetryByDevice={telemetryByDevice}
-                selectedDevice={selectedDevice}
-                onSelectDevice={setSelectedDevice}
-                selectedMetric={selectedMetric}
-                onSelectMetric={setSelectedMetric}
-                stats={stats}
-                simRunning={simRunning}
-                onStartSim={handleStartSim}
-                onStopSim={handleStopSim}
-                onInjectSpike={handleInjectSpike}
-              />
-            </div>
-          )}
-        </main>
+      {activePage === 'analytics' && <AnalyticsPage devices={devices} notify={notify} />}
 
-        <AlertFeed alerts={alerts} onClear={handleClearAlerts} />
-      </div>
+      {activePage === 'builder' && (
+        <RuleBuilderPage
+          rules={rules}
+          devices={devices}
+          activeRule={builderActiveRule}
+          latestEdgePulse={latestEdgePulse}
+          simRunning={simRunning}
+          theme={user?.preferences?.theme || 'light'}
+          onInjectSpike={handleInjectSpike}
+          onRefreshRules={refreshRules}
+          onDirtyChange={setBuilderDirty}
+          notify={notify}
+        />
+      )}
 
-      <GraphInspector
-        open={inspectorOpen}
-        onClose={() => setInspectorOpen(false)}
-        ruleName={ruleName}
-        nodes={nodes}
-        edges={edges}
+      {activePage === 'rules' && (
+        <RulesManagementPage
+          rules={rules}
+          onEditRule={(rule) => {
+            setBuilderActiveRule(rule);
+            navigateTo('builder');
+          }}
+          onNewRule={() => {
+            setBuilderActiveRule({
+              ruleId: null,
+              name: 'New Telemetry Rule',
+              description: '',
+              running: false,
+              graph: { nodes: [], edges: [] }
+            });
+            navigateTo('builder');
+          }}
+          onRefreshRules={refreshRules}
+          notify={notify}
+        />
+      )}
+
+      {activePage === 'alerts' && (
+        <AlertsPage alerts={alerts} onRefreshAlerts={refreshAlerts} notify={notify} />
+      )}
+
+      {activePage === 'activities' && (
+        <ActivityLogsPage liveActivities={activities} notify={notify} />
+      )}
+
+      {activePage === 'health' && <SystemHealthPage wsConnected={wsConnected} notify={notify} />}
+
+      {activePage === 'profile' && (
+        <ProfilePage user={user} onUserUpdated={onUserUpdated} notify={notify} />
+      )}
+
+      {activePage === 'settings' && (
+        <SettingsPage
+          user={user}
+          onUserUpdated={onUserUpdated}
+          onNavigate={navigateTo}
+          onLogout={onLogout}
+          notify={notify}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(pendingNavPage)}
+        title="Unsaved Changes in Rule Builder"
+        message="You have unsaved changes on the rule canvas. Leave without saving?"
+        confirmLabel="Leave Page"
+        variant="warning"
+        onConfirm={() => {
+          const target = pendingNavPage;
+          setPendingNavPage(null);
+          setBuilderDirty(false);
+          setActivePage(target);
+        }}
+        onCancel={() => setPendingNavPage(null)}
       />
-    </div>
-  );
-}
 
-function TabBtn({ active, onClick, icon: Icon, label }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        border: 'none',
-        borderRadius: 6,
-        padding: '4px 10px',
-        fontSize: 11,
-        fontWeight: 600,
-        cursor: 'pointer',
-        background: active ? 'var(--bg-elevated)' : 'transparent',
-        color: active ? 'var(--accent-cyan)' : 'var(--text-secondary)'
-      }}
-    >
-      <Icon size={12} />
-      {label}
-    </button>
+      <AssistantWidget
+        onNavigate={navigateTo}
+        onLoadRuleDraft={(draft) => {
+          setBuilderActiveRule(draft);
+          navigateTo('builder');
+          notify('info', `Loaded AI rule draft "${draft.name}". Click "Save & Turn On" to activate it.`);
+        }}
+        onStartSim={handleStartSim}
+        onInjectSpike={handleInjectSpike}
+      />
+    </AppShell>
   );
 }
 
 export default function App() {
   const [user, setUser] = useState(() => (getAuthToken() ? getStoredUser() : null));
   const [checkingSession, setCheckingSession] = useState(() => Boolean(getAuthToken()));
+
+  // Sync theme attribute to <html> whenever user preferences change
+  useEffect(() => {
+    const theme = user?.preferences?.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [user]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -788,6 +457,7 @@ export default function App() {
       .me()
       .then((res) => {
         setUser(res.user);
+        updateStoredUser(res.user);
       })
       .catch(() => {
         clearAuthSession();
@@ -798,9 +468,15 @@ export default function App() {
       });
   }, []);
 
+  const handleUserUpdated = useCallback((nextUser) => {
+    setUser(nextUser);
+    updateStoredUser(nextUser);
+  }, []);
+
   const handleLogout = useCallback(() => {
     clearAuthSession();
     setUser(null);
+    document.documentElement.setAttribute('data-theme', 'light');
   }, []);
 
   if (checkingSession) {
@@ -828,7 +504,7 @@ export default function App() {
 
   return (
     <ReactFlowProvider>
-      <NexusFlowWorkspace user={user} onLogout={handleLogout} />
+      <NexusFlowPlatform user={user} onUserUpdated={handleUserUpdated} onLogout={handleLogout} />
     </ReactFlowProvider>
   );
 }

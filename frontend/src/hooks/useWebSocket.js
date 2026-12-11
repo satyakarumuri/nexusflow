@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 /**
  * Connects to /ws with automatic exponential backoff reconnection and routes typed events.
  */
-export function useWebSocket({ onTelemetry, onEdgePulse, onAlert, onStats }) {
+export function useWebSocket({ onTelemetry, onEdgePulse, onAlert, onStats, onActivity }) {
   const [connected, setConnected] = useState(false);
-  const handlersRef = useRef({ onTelemetry, onEdgePulse, onAlert, onStats });
-  handlersRef.current = { onTelemetry, onEdgePulse, onAlert, onStats };
+  const handlersRef = useRef({ onTelemetry, onEdgePulse, onAlert, onStats, onActivity });
+  handlersRef.current = { onTelemetry, onEdgePulse, onAlert, onStats, onActivity };
 
   useEffect(() => {
     let ws = null;
@@ -34,6 +34,7 @@ export function useWebSocket({ onTelemetry, onEdgePulse, onAlert, onStats }) {
           else if (type === 'edge_pulse') handlersRef.current.onEdgePulse?.(payload);
           else if (type === 'alert') handlersRef.current.onAlert?.(payload);
           else if (type === 'stats') handlersRef.current.onStats?.(payload);
+          else if (type === 'activity') handlersRef.current.onActivity?.(payload);
         } catch {
           // Ignore malformed frames
         }

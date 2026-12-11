@@ -2,6 +2,7 @@ import { MongoClient } from 'mongodb';
 
 let client = null;
 let db = null;
+let mongoVersionStr = null;
 
 /**
  * Parses major version from MongoDB buildInfo version string (e.g., "7.0.12" -> 7).
@@ -33,10 +34,11 @@ export async function connectDb({
   db = client.db(dbName);
 
   const buildInfo = await db.command({ buildInfo: 1 });
-  const majorVersion = parseMajorVersion(buildInfo.version);
+  mongoVersionStr = buildInfo.version || 'unknown';
+  const majorVersion = parseMajorVersion(mongoVersionStr);
   if (majorVersion < 5) {
     throw new Error(
-      `MongoDB 5.0+ is required for native Time-Series collections (detected ${buildInfo.version}).`
+      `MongoDB 5.0+ is required for native Time-Series collections (detected ${mongoVersionStr}).`
     );
   }
 
@@ -77,6 +79,14 @@ async function ensureCollections(database, ttlSeconds) {
     await database.createCollection('users');
   }
 
+  if (!names.has('devices')) {
+    await database.createCollection('devices');
+  }
+
+  if (!names.has('activities')) {
+    await database.createCollection('activities');
+  }
+
   const telemetryCol = database.collection('telemetry');
   await telemetryCol.createIndex({ 'meta.deviceId': 1, timestamp: -1 });
 
@@ -89,6 +99,13 @@ async function ensureCollections(database, ttlSeconds) {
 
   const usersCol = database.collection('users');
   await usersCol.createIndex({ email: 1 }, { unique: true });
+
+  const devicesCol = database.collection('devices');
+  await devicesCol.createIndex({ deviceId: 1 }, { unique: true });
+
+  const activitiesCol = database.collection('activities');
+  await activitiesCol.createIndex({ createdAt: -1 });
+  await activitiesCol.createIndex({ category: 1, createdAt: -1 });
 }
 
 /**
@@ -102,7 +119,7 @@ export function getDb() {
 }
 
 /**
- * Returns typed collection handles for telemetry, rules, alerts, and users.
+ * Returns typed collection handles for telemetry, rules, alerts, users, devices, and activities.
  */
 export function getCollections() {
   const database = getDb();
@@ -110,8 +127,35 @@ export function getCollections() {
     telemetry: database.collection('telemetry'),
     rules: database.collection('rules'),
     alerts: database.collection('alerts'),
-    users: database.collection('users')
+    users: database.collection('users'),
+    devices: database.collection('devices'),
+    activities: database.collection('activities')
   };
+}
+
+/**
+ * Checks real MongoDB ping health and returns server version metadata.
+ */
+export async function getDbHealth() {
+  if (!db) {
+    return { connected: false, version: null, latencyMs: null };
+  }
+  const start = performance.now();
+  try {
+    await db.command({ ping: 1 });
+    return {
+      connected: true,
+      version: mongoVersionStr,
+      latencyMs: Number((performance.now() - start).toFixed(2))
+    };
+  } catch (err) {
+    return {
+      connected: false,
+      version: mongoVersionStr,
+      latencyMs: null,
+      error: err.message
+    };
+  }
 }
 
 /**

@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { signupUser, loginUser, getUserById } from '../services/authService.js';
+import {
+  signupUser,
+  loginUser,
+  getUserById,
+  updateUserProfile,
+  changeUserPassword,
+  updateUserPreferences
+} from '../services/authService.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -34,6 +41,46 @@ router.get('/me', requireAuth, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+router.put('/profile', requireAuth, async (req, res) => {
+  try {
+    const user = await updateUserProfile(req.user.userId, req.body || {});
+    res.json({ user });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+});
+
+router.put('/password', requireAuth, async (req, res) => {
+  try {
+    const result = await changeUserPassword(req.user.userId, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+});
+
+router.put('/preferences', requireAuth, async (req, res) => {
+  try {
+    const user = await updateUserPreferences(req.user.userId, req.body || {});
+    res.json({ user });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+});
+
+router.get('/session', requireAuth, (req, res) => {
+  res.json({
+    session: {
+      userId: req.user.userId,
+      email: req.user.email,
+      name: req.user.name,
+      role: req.user.role,
+      issuedAt: req.user.iat ? new Date(req.user.iat * 1000).toISOString() : null,
+      expiresAt: req.user.exp ? new Date(req.user.exp * 1000).toISOString() : null
+    }
+  });
 });
 
 export default router;

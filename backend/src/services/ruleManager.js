@@ -4,6 +4,7 @@ import { compileRuleGraph, validateAndAnalyzeGraph } from '../engine/streamCompi
 import { telemetry$ } from './ingestionService.js';
 import { triggerSmsAlert, triggerWebhookAction } from './alertService.js';
 import { broadcast } from '../ws/wsServer.js';
+import { recordActivity } from './activityService.js';
 
 const activePipelines = new Map();
 
@@ -172,8 +173,17 @@ export async function listRules() {
   const docs = await rules.find({}).sort({ updatedAt: -1 }).toArray();
   return docs.map((doc) => ({
     ...doc,
+    targetDevices: extractTargetDevices(doc.graph),
     running: activePipelines.has(doc.ruleId)
   }));
+}
+
+function extractTargetDevices(graph) {
+  const nodes = graph?.nodes || [];
+  const devices = nodes
+    .filter((n) => n.type === 'sensorSource')
+    .map((n) => n.data?.deviceId || 'turbine-01');
+  return Array.from(new Set(devices));
 }
 
 export async function getRuleById(ruleId) {
@@ -184,11 +194,15 @@ export async function getRuleById(ruleId) {
   }
   return {
     ...doc,
+    targetDevices: extractTargetDevices(doc.graph),
     running: activePipelines.has(doc.ruleId)
   };
 }
 
-export async function createOrUpdateRule({ ruleId, name, description = '', graph, active = true }) {
+export async function createOrUpdateRule(
+  { ruleId, name, description = '', graph, active = true },
+  actor = 'system'
+) {
   // Validate graph upfront before saving
   const analysis = validateAndAnalyzeGraph(graph);
 
@@ -200,7 +214,7 @@ export async function createOrUpdateRule({ ruleId, name, description = '', graph
   const ruleDoc = {
     ruleId: targetId,
     name: name || existing?.name || 'Untitled Pipeline',
-    description,
+    description: description || existing?.description || '',
     graph,
     active: Boolean(active),
     createdAt: existing?.createdAt || now,
@@ -216,9 +230,21 @@ export async function createOrUpdateRule({ ruleId, name, description = '', graph
     stopRulePipeline(targetId);
   }
 
+  await recordActivity({
+    type: existing ? 'rule.updated' : 'rule.created',
+    category: 'rule',
+    title: `${existing ? 'Rule updated' : 'Rule created'}: ${ruleDoc.name}`,
+    description: ruleDoc.active
+      ? `Saved and deployed (${analysis.topoOrder.length} RxJS stages)`
+      : 'Saved as draft',
+    actor,
+    entityId: targetId
+  });
+
   return {
     rule: {
       ...ruleDoc,
+      targetDevices: extractTargetDevices(ruleDoc.graph),
       running: activePipelines.has(targetId)
     },
     executionPlan: executionPlan || {
@@ -230,7 +256,7 @@ export async function createOrUpdateRule({ ruleId, name, description = '', graph
   };
 }
 
-export async function deployRule(ruleId) {
+export async function deployRule(ruleId, actor = 'system') {
   const { rules } = getCollections();
   const doc = await rules.findOne({ ruleId });
   if (!doc) {
@@ -240,13 +266,27 @@ export async function deployRule(ruleId) {
   const executionPlan = activateRulePipeline(doc);
   await rules.updateOne({ ruleId }, { $set: { active: true, updatedAt: new Date() } });
 
+  await recordActivity({
+    type: 'rule.deployed',
+    category: 'rule',
+    title: `Rule deployed: ${doc.name}`,
+    description: `Compiled ${executionPlan.topoOrder.length} RxJS stages into active memory`,
+    actor,
+    entityId: ruleId
+  });
+
   return {
-    rule: { ...doc, active: true, running: true },
+    rule: {
+      ...doc,
+      active: true,
+      running: true,
+      targetDevices: extractTargetDevices(doc.graph)
+    },
     executionPlan
   };
 }
 
-export async function deactivateRule(ruleId) {
+export async function deactivateRule(ruleId, actor = 'system') {
   const { rules } = getCollections();
   const doc = await rules.findOne({ ruleId });
   if (!doc) {
@@ -256,16 +296,78 @@ export async function deactivateRule(ruleId) {
   stopRulePipeline(ruleId);
   await rules.updateOne({ ruleId }, { $set: { active: false, updatedAt: new Date() } });
 
+  await recordActivity({
+    type: 'rule.stopped',
+    category: 'rule',
+    title: `Rule stopped: ${doc.name}`,
+    description: 'RxJS stream subscription disposed',
+    actor,
+    entityId: ruleId
+  });
+
   return {
-    rule: { ...doc, active: false, running: false }
+    rule: {
+      ...doc,
+      active: false,
+      running: false,
+      targetDevices: extractTargetDevices(doc.graph)
+    }
   };
 }
 
-export async function deleteRule(ruleId) {
+export async function duplicateRule(ruleId, actor = 'system') {
+  const { rules } = getCollections();
+  const doc = await rules.findOne({ ruleId });
+  if (!doc) {
+    return null;
+  }
+
+  const now = new Date();
+  const copyId = uuidv4();
+  const copyDoc = {
+    ruleId: copyId,
+    name: `${doc.name} (Copy)`,
+    description: doc.description || '',
+    graph: doc.graph,
+    active: false,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  await rules.insertOne(copyDoc);
+  await recordActivity({
+    type: 'rule.created',
+    category: 'rule',
+    title: `Rule duplicated: ${copyDoc.name}`,
+    description: `Cloned from "${doc.name}"`,
+    actor,
+    entityId: copyId
+  });
+
+  return {
+    ...copyDoc,
+    targetDevices: extractTargetDevices(copyDoc.graph),
+    running: false
+  };
+}
+
+export async function deleteRule(ruleId, actor = 'system') {
   stopRulePipeline(ruleId);
   const { rules } = getCollections();
+  const existing = await rules.findOne({ ruleId });
   const res = await rules.deleteOne({ ruleId });
-  return res.deletedCount > 0;
+  if (res.deletedCount > 0) {
+    await recordActivity({
+      type: 'rule.deleted',
+      category: 'rule',
+      title: `Rule deleted: ${existing?.name || ruleId}`,
+      description: 'Removed rule pipeline from MongoDB',
+      actor,
+      entityId: ruleId
+    });
+    return true;
+  }
+  return false;
 }
 
 export function previewCompileGraph(graph) {

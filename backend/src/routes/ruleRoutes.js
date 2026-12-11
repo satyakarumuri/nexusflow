@@ -5,6 +5,7 @@ import {
   createOrUpdateRule,
   deployRule,
   deactivateRule,
+  duplicateRule,
   deleteRule,
   previewCompileGraph
 } from '../services/ruleManager.js';
@@ -45,7 +46,8 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { ruleId, name, description, graph, active = true } = req.body || {};
-    const result = await createOrUpdateRule({ ruleId, name, description, graph, active });
+    const actor = req.user?.email || 'operator';
+    const result = await createOrUpdateRule({ ruleId, name, description, graph, active }, actor);
     res.status(201).json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -55,13 +57,17 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { name, description, graph, active = true } = req.body || {};
-    const result = await createOrUpdateRule({
-      ruleId: req.params.id,
-      name,
-      description,
-      graph,
-      active
-    });
+    const actor = req.user?.email || 'operator';
+    const result = await createOrUpdateRule(
+      {
+        ruleId: req.params.id,
+        name,
+        description,
+        graph,
+        active
+      },
+      actor
+    );
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -70,7 +76,8 @@ router.put('/:id', async (req, res) => {
 
 router.post('/:id/deploy', async (req, res) => {
   try {
-    const result = await deployRule(req.params.id);
+    const actor = req.user?.email || 'operator';
+    const result = await deployRule(req.params.id, actor);
     if (!result) {
       return res.status(404).json({ error: 'Rule not found.' });
     }
@@ -82,7 +89,8 @@ router.post('/:id/deploy', async (req, res) => {
 
 router.post('/:id/stop', async (req, res) => {
   try {
-    const result = await deactivateRule(req.params.id);
+    const actor = req.user?.email || 'operator';
+    const result = await deactivateRule(req.params.id, actor);
     if (!result) {
       return res.status(404).json({ error: 'Rule not found.' });
     }
@@ -92,9 +100,23 @@ router.post('/:id/stop', async (req, res) => {
   }
 });
 
+router.post('/:id/duplicate', async (req, res) => {
+  try {
+    const actor = req.user?.email || 'operator';
+    const rule = await duplicateRule(req.params.id, actor);
+    if (!rule) {
+      return res.status(404).json({ error: 'Rule not found.' });
+    }
+    res.status(201).json({ rule });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
-    const deleted = await deleteRule(req.params.id);
+    const actor = req.user?.email || 'operator';
+    const deleted = await deleteRule(req.params.id, actor);
     if (!deleted) {
       return res.status(404).json({ error: 'Rule not found.' });
     }

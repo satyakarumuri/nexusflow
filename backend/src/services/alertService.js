@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getCollections } from '../config/db.js';
 import { broadcast } from '../ws/wsServer.js';
+import { recordActivity } from './activityService.js';
 
 const PORT = process.env.PORT || 4000;
 
@@ -55,8 +56,11 @@ export async function triggerSmsAlert({
     metric: reading.metric,
     value: Number(reading.value.toFixed(3)),
     message,
+    read: false,
+    resolved: false,
     delivery: {
       provider: 'MockSMS-Gateway',
+      simulated: true,
       status: 'delivered',
       dispatchedAt: new Date()
     },
@@ -134,8 +138,11 @@ export async function triggerWebhookAction({
     metric: reading.metric,
     value: payload.value,
     message,
+    read: false,
+    resolved: false,
     delivery: {
       provider: 'HTTP-Webhook',
+      simulated: false,
       method: method.toUpperCase(),
       status,
       statusCode,
@@ -158,4 +165,18 @@ async function persistAndBroadcastAlert(alertDoc) {
   }
 
   broadcast('alert', alertDoc);
+
+  recordActivity({
+    type: 'alert.generated',
+    category: 'alert',
+    title: `${alertDoc.severity.toUpperCase()} Alert on ${alertDoc.deviceId}`,
+    description: alertDoc.message,
+    actor: 'rxjs-engine',
+    entityId: alertDoc.alertId,
+    metadata: {
+      ruleId: alertDoc.ruleId,
+      channel: alertDoc.channel,
+      severity: alertDoc.severity
+    }
+  }).catch(() => {});
 }
