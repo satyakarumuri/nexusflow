@@ -68,6 +68,7 @@ export function AuthPage({ onAuthSuccess }) {
       }}
     >
       <div
+        className="nf-modal-enter"
         style={{
           width: 'min(960px, 100%)',
           display: 'grid',

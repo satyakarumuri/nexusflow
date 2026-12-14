@@ -276,6 +276,7 @@ function NexusFlowPlatform({ user, onUserUpdated, onLogout }) {
     >
       {banner && (
         <div
+          className="nf-banner-enter"
           style={{
             padding: '9px 20px',
             fontSize: 12,
@@ -299,7 +300,8 @@ function NexusFlowPlatform({ user, onUserUpdated, onLogout }) {
         </div>
       )}
 
-      {activePage === 'overview' && (
+      <div key={activePage} className="nf-page-enter" style={{ height: activePage === 'builder' ? '100%' : 'auto' }}>
+        {activePage === 'overview' && (
         <DashboardOverviewPage
           devices={devices}
           rules={rules}
@@ -401,6 +403,7 @@ function NexusFlowPlatform({ user, onUserUpdated, onLogout }) {
           notify={notify}
         />
       )}
+      </div>
 
       <ConfirmDialog
         open={Boolean(pendingNavPage)}

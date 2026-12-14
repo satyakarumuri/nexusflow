@@ -221,7 +221,7 @@ export function DashboardOverviewPage({
       </div>
 
       {/* 6 KPI Cards */}
-      <div className="nf-grid-kpis">
+      <div className="nf-grid-kpis nf-stagger-grid">
         <KpiCard icon={Cpu} accent="var(--accent-blue)" label="Total Devices" value={totalDevices} sub="Registered assets" onClick={() => onNavigate('devices')} />
         <KpiCard icon={Wifi} accent="var(--accent-emerald)" label="Online Devices" value={onlineDevices} sub="Active in last 15s" onClick={() => onNavigate('devices')} />
         <KpiCard icon={WifiOff} accent="var(--text-muted)" label="Offline Devices" value={offlineDevices} sub="No recent heartbeat" onClick={() => onNavigate('devices')} />
@@ -525,7 +525,7 @@ export function DashboardOverviewPage({
 function KpiCard({ icon: Icon, accent, label, value, sub, onClick }) {
   return (
     <div
-      className="nf-card"
+      className={`nf-card ${onClick ? 'nf-card-interactive' : ''}`}
       onClick={onClick}
       style={{
         padding: 16,

@@ -142,6 +142,7 @@ export function AssistantWidget({ onNavigate, onLoadRuleDraft, onStartSim, onInj
       {!open && (
         <button
           type="button"
+          className="nf-fab-btn"
           onClick={() => setOpen(true)}
           style={{
             position: 'fixed',
@@ -170,7 +171,7 @@ export function AssistantWidget({ onNavigate, onLoadRuleDraft, onStartSim, onInj
       {/* Chat Drawer */}
       {open && (
         <div
-          className="nf-card"
+          className="nf-card nf-drawer-enter"
           style={{
             position: 'fixed',
             right: 20,
@@ -257,6 +258,7 @@ export function AssistantWidget({ onNavigate, onLoadRuleDraft, onStartSim, onInj
               return (
                 <div
                   key={msg.id}
+                  className="nf-msg-enter"
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -325,17 +327,26 @@ export function AssistantWidget({ onNavigate, onLoadRuleDraft, onStartSim, onInj
 
             {loading && (
               <div
+                className="nf-msg-enter"
                 style={{
                   alignSelf: 'flex-start',
-                  padding: '8px 12px',
+                  padding: '9px 13px',
                   borderRadius: 10,
                   background: 'var(--bg-elevated)',
                   border: '1px solid var(--border-subtle)',
                   fontSize: 12,
-                  color: 'var(--text-muted)'
+                  color: 'var(--text-muted)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8
                 }}
               >
-                Checking live plant telemetry...
+                <span className="nf-typing-dots">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span>Checking live telemetry...</span>
               </div>
             )}
           </div>

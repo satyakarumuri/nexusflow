@@ -328,6 +328,7 @@ export function AppShell({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
                 <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>Live Sensors</span>
                 <span className={`nf-badge ${simRunning ? 'nf-badge-success' : 'nf-badge-neutral'}`}>
+                  {simRunning && <span className="nf-live-dot" />}
                   {simRunning ? 'On' : 'Off'}
                 </span>
               </div>
@@ -435,7 +436,7 @@ export function AppShell({
 
             {searchFocused && searchQuery.trim() && (
               <div
-                className="nf-card"
+                className="nf-card nf-dropdown-enter"
                 style={{
                   position: 'absolute',
                   top: 'calc(100% + 6px)',
@@ -491,7 +492,7 @@ export function AppShell({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={`nf-badge ${wsConnected ? 'nf-badge-success' : 'nf-badge-danger'}`}>
-              {wsConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
+              {wsConnected ? <span className="nf-live-dot" /> : <WifiOff size={12} />}
               {wsConnected ? 'Connected' : 'Offline'}
             </span>
 
@@ -534,7 +535,7 @@ export function AppShell({
 
               {bellOpen && (
                 <div
-                  className="nf-card"
+                  className="nf-card nf-dropdown-enter"
                   style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 330, zIndex: 60, boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}
                 >
                   <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -642,7 +643,7 @@ export function AppShell({
               </button>
 
               {profileOpen && (
-                <div className="nf-card" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 220, zIndex: 60, boxShadow: 'var(--shadow-lg)', padding: 6 }}>
+                <div className="nf-card nf-dropdown-enter" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', width: 220, zIndex: 60, boxShadow: 'var(--shadow-lg)', padding: 6 }}>
                   <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: 12, fontWeight: 700 }}>{user?.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{user?.email}</div>

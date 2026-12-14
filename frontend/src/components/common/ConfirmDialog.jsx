@@ -18,6 +18,7 @@ export function ConfirmDialog({
 
   return (
     <div
+      className="nf-backdrop-enter"
       style={{
         position: 'fixed',
         inset: 0,
@@ -31,7 +32,7 @@ export function ConfirmDialog({
       onClick={() => !loading && onCancel?.()}
     >
       <div
-        className="nf-card"
+        className="nf-card nf-modal-enter"
         style={{
           width: 'min(440px, 100%)',
           padding: 20,
