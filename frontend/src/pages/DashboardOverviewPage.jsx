@@ -26,6 +26,8 @@ import {
   Play,
   Square
 } from 'lucide-react';
+import { DigitalTwin3D } from '../components/DigitalTwin3D';
+import { Tilt3DCard } from '../components/common/Tilt3DCard';
 
 export function DashboardOverviewPage({
   devices = [],
@@ -41,6 +43,7 @@ export function DashboardOverviewPage({
   onStartSim,
   onStopSim,
   onInjectSpike,
+  onInspectDevice,
   onNavigate
 }) {
   const [guideDismissed, setGuideDismissed] = useState(false);
@@ -229,6 +232,15 @@ export function DashboardOverviewPage({
         <KpiCard icon={Bell} accent="var(--accent-amber)" label="Total Alerts" value={totalAlertsCount} sub="Persisted in MongoDB" onClick={() => onNavigate('alerts')} />
         <KpiCard icon={AlertTriangle} accent="var(--accent-rose)" label="Critical Alerts" value={criticalAlertsCount} sub="Open critical issues" onClick={() => onNavigate('alerts')} />
       </div>
+
+      {/* 3D Isometric Digital Twin Plant Floor */}
+      <DigitalTwin3D
+        devices={devices}
+        onInspectDevice={(deviceId) => {
+          if (onInspectDevice) onInspectDevice(deviceId);
+          else onNavigate('devices');
+        }}
+      />
 
       {/* 4 Real-Time Charts */}
       <div className="nf-grid-2">
@@ -524,12 +536,11 @@ export function DashboardOverviewPage({
 
 function KpiCard({ icon: Icon, accent, label, value, sub, onClick }) {
   return (
-    <div
-      className={`nf-card ${onClick ? 'nf-card-interactive' : ''}`}
+    <Tilt3DCard
+      className={onClick ? 'nf-card-interactive' : ''}
       onClick={onClick}
       style={{
         padding: 16,
-        cursor: onClick ? 'pointer' : 'default',
         display: 'flex',
         flexDirection: 'column',
         gap: 6
@@ -548,17 +559,18 @@ function KpiCard({ icon: Icon, accent, label, value, sub, onClick }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: accent
+            color: accent,
+            transform: 'translateZ(12px)'
           }}
         >
           <Icon size={15} />
         </div>
       </div>
-      <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>
+      <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', transform: 'translateZ(16px)' }}>
         {value}
       </div>
       <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{sub}</div>
-    </div>
+    </Tilt3DCard>
   );
 }
 

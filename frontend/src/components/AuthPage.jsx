@@ -75,8 +75,9 @@ export function AuthPage({ onAuthSuccess }) {
           gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
           background: 'var(--bg-panel)',
           border: '1px solid var(--border-strong)',
-          borderRadius: 16,
-          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.1)',
+          borderBottom: '4px solid var(--border-strong)',
+          borderRadius: 18,
+          boxShadow: 'var(--shadow-lg)',
           overflow: 'hidden'
         }}
       >

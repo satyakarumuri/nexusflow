@@ -316,6 +316,10 @@ function NexusFlowPlatform({ user, onUserUpdated, onLogout }) {
           onStartSim={handleStartSim}
           onStopSim={handleStopSim}
           onInjectSpike={() => handleInjectSpike('turbine-01', 'temperature')}
+          onInspectDevice={(deviceId) => {
+            setSelectedDeviceForDetail(deviceId);
+            navigateTo('devices');
+          }}
           onNavigate={navigateTo}
         />
       )}
