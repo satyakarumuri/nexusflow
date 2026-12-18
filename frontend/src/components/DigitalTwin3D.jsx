@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
-import { Box, Cpu, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Box, Cpu, Pause, Play, RotateCcw } from 'lucide-react';
 
 const FLOOR_SLOTS = [
-  { left: '14%', top: '20%' },
-  { left: '62%', top: '18%' },
-  { left: '18%', top: '60%' },
-  { left: '66%', top: '58%' },
+  { left: '14%', top: '18%' },
+  { left: '62%', top: '16%' },
+  { left: '16%', top: '58%' },
+  { left: '64%', top: '56%' },
   { left: '40%', top: '38%' },
-  { left: '42%', top: '14%' }
+  { left: '40%', top: '12%' }
 ];
 
 function getMachinePalette(device) {
@@ -22,6 +22,7 @@ function getMachinePalette(device) {
       top: 'linear-gradient(135deg, #fb7185, #e11d48)',
       front: '#be123c',
       side: '#9f1239',
+      ring: 'rgba(244, 63, 94, 0.55)',
       beacon: '#f43f5e'
     };
   }
@@ -31,6 +32,7 @@ function getMachinePalette(device) {
       top: 'linear-gradient(135deg, #38bdf8, #2563eb)',
       front: '#1d4ed8',
       side: '#1e40af',
+      ring: 'rgba(37, 99, 235, 0.5)',
       beacon: '#10b981'
     };
   }
@@ -39,24 +41,46 @@ function getMachinePalette(device) {
     top: 'linear-gradient(135deg, #cbd5e1, #94a3b8)',
     front: '#64748b',
     side: '#475569',
-    beacon: null
+    ring: 'rgba(148, 163, 184, 0.35)',
+    beacon: '#94a3b8'
   };
 }
 
 /**
- * Interactive 3D Isometric Digital Twin Factory Floor visualizing real-time device health.
+ * Interactive 3D Isometric Digital Twin Factory Floor with smooth Auto-Orbit camera motion.
  */
 export function DigitalTwin3D({ devices = [], onInspectDevice }) {
-  const [rotateX, setRotateX] = useState(55);
-  const [rotateZ, setRotateZ] = useState(-34);
+  const [rotateX, setRotateX] = useState(54);
+  const [rotateZ, setRotateZ] = useState(-32);
+  const [autoOrbit, setAutoOrbit] = useState(true);
   const [selectedId, setSelectedId] = useState(devices[0]?.deviceId || 'turbine-01');
   const dragRef = useRef(null);
 
   const selectedDevice =
     devices.find((d) => d.deviceId === selectedId) || devices[0] || null;
 
+  // Continuous gentle 3D camera orbit so 3D depth & parallax are immediately visible
+  useEffect(() => {
+    if (!autoOrbit) return;
+    let rafId = 0;
+    const start = performance.now();
+
+    function tick(now) {
+      if (!dragRef.current) {
+        const elapsed = (now - start) / 1000;
+        setRotateZ(-26 + Math.sin(elapsed * 0.65) * 18);
+        setRotateX(54 + Math.cos(elapsed * 0.45) * 5);
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [autoOrbit]);
+
   const handlePointerDown = (e) => {
     if (e.target.closest('button')) return;
+    setAutoOrbit(false);
     dragRef.current = { x: e.clientX, y: e.clientY, rx: rotateX, rz: rotateZ };
   };
 
@@ -82,33 +106,48 @@ export function DigitalTwin3D({ devices = [], onInspectDevice }) {
               3D Plant Floor Digital Twin
             </h3>
             <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Drag the floor to rotate in 3D • Click any machine to inspect live readings
+              Live 3D perspective floor • Drag anywhere to rotate manually or click any machine
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`nf-btn ${autoOrbit ? 'nf-btn-primary' : ''}`}
+            style={{ padding: '5px 10px' }}
+            onClick={() => setAutoOrbit((v) => !v)}
+          >
+            {autoOrbit ? <Pause size={12} /> : <Play size={12} />}
+            {autoOrbit ? '3D Orbit: On' : '3D Orbit: Off'}
+          </button>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-secondary)' }}>
             <span>Angle</span>
             <input
               type="range"
               min={-70}
               max={70}
-              value={rotateZ}
-              onChange={(e) => setRotateZ(Number(e.target.value))}
+              value={Math.round(rotateZ)}
+              onChange={(e) => {
+                setAutoOrbit(false);
+                setRotateZ(Number(e.target.value));
+              }}
               style={{ width: 90 }}
             />
           </div>
+
           <button
             type="button"
             className="nf-btn"
             style={{ padding: '5px 10px' }}
             onClick={() => {
-              setRotateX(55);
-              setRotateZ(-34);
+              setRotateX(54);
+              setRotateZ(-32);
+              setAutoOrbit(true);
             }}
           >
-            <RotateCcw size={12} /> Reset View
+            <RotateCcw size={12} /> Reset
           </button>
         </div>
       </div>
@@ -133,7 +172,7 @@ export function DigitalTwin3D({ devices = [], onInspectDevice }) {
           <div
             className="nf-3d-floor"
             style={{
-              transform: `rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`
+              transform: `rotateX(${rotateX.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg)`
             }}
           >
             {devices.slice(0, 6).map((device, index) => {
@@ -151,10 +190,14 @@ export function DigitalTwin3D({ devices = [], onInspectDevice }) {
                 >
                   <div className="nf-3d-box">
                     <div
+                      className="nf-3d-base-ring"
+                      style={{ borderColor: palette.ring }}
+                    />
+                    <div
                       className="nf-3d-face nf-3d-face-top"
                       style={{
                         background: palette.top,
-                        boxShadow: isSelected ? '0 0 0 3px #ffffff, 0 0 18px rgba(37, 99, 235, 0.7)' : 'none'
+                        boxShadow: isSelected ? '0 0 0 3px #ffffff, 0 0 20px rgba(37, 99, 235, 0.75)' : 'none'
                       }}
                     >
                       <Cpu size={20} color="#ffffff" />
@@ -164,16 +207,14 @@ export function DigitalTwin3D({ devices = [], onInspectDevice }) {
                     <div className="nf-3d-face nf-3d-face-right" style={{ background: palette.side }} />
                     <div className="nf-3d-face nf-3d-face-left" style={{ background: palette.side }} />
 
-                    {device.online && <div className="nf-3d-rotor" />}
-                    {palette.beacon && (
-                      <div
-                        className="nf-3d-beacon"
-                        style={{
-                          background: palette.beacon,
-                          boxShadow: `0 0 14px ${palette.beacon}`
-                        }}
-                      />
-                    )}
+                    <div className="nf-3d-rotor" />
+                    <div
+                      className="nf-3d-beacon"
+                      style={{
+                        background: palette.beacon,
+                        boxShadow: `0 0 14px ${palette.beacon}`
+                      }}
+                    />
                   </div>
 
                   <div className="nf-3d-label mono">{device.deviceId}</div>

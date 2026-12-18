@@ -137,7 +137,7 @@ export function AnalyticsPage({ devices = [], notify }) {
       </div>
 
       {/* Period-over-Period Comparison Cards */}
-      <div className="nf-grid-kpis">
+      <div className="nf-grid-kpis nf-stagger-grid">
         <ComparisonCard label="Avg Temperature" current={curr.avgTemperature} previous={prev.avgTemperature} unit="°C" />
         <ComparisonCard label="Avg Pressure" current={curr.avgPressure} previous={prev.avgPressure} unit="kPa" />
         <ComparisonCard label="Avg Vibration" current={curr.avgVibration} previous={prev.avgVibration} unit="mm/s" />
@@ -145,7 +145,7 @@ export function AnalyticsPage({ devices = [], notify }) {
       </div>
 
       {/* Trend Charts */}
-      <div className="nf-grid-2">
+      <div className="nf-grid-2 nf-stagger-grid">
         <AnalyticsChartCard title="Temperature Trends" subtitle="Average & Peak temperature (°C)">
           {(data?.trends || []).length === 0 ? (
             <EmptyBox loading={loading} />

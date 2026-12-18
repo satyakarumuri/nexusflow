@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { DigitalTwin3D } from '../components/DigitalTwin3D';
 import { Tilt3DCard } from '../components/common/Tilt3DCard';
+import { AnimatedNumber } from '../components/common/AnimatedNumber';
 
 export function DashboardOverviewPage({
   devices = [],
@@ -197,7 +198,15 @@ export function DashboardOverviewPage({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Radio size={16} color="var(--accent-blue)" />
+          {simRunning ? (
+            <span className="nf-eq-bars" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          ) : (
+            <Radio size={16} color="var(--accent-blue)" />
+          )}
           <span style={{ fontSize: 13, fontWeight: 600 }}>
             Plant Telemetry Overview — Monitoring{' '}
             <span className="mono">{primaryDeviceId}</span>
@@ -243,7 +252,7 @@ export function DashboardOverviewPage({
       />
 
       {/* 4 Real-Time Charts */}
-      <div className="nf-grid-2">
+      <div className="nf-grid-2 nf-stagger-grid">
         <ChartCard title={`Real-Time Temperature (${primaryDeviceId})`} subtitle="Live WebSocket & Time-Series stream (°C)">
           {liveSeries.length === 0 ? (
             <EmptyChartState label="No telemetry points yet. Start the simulator to stream temperature data." />
@@ -567,7 +576,7 @@ function KpiCard({ icon: Icon, accent, label, value, sub, onClick }) {
         </div>
       </div>
       <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', transform: 'translateZ(16px)' }}>
-        {value}
+        <AnimatedNumber value={value} />
       </div>
       <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{sub}</div>
     </Tilt3DCard>

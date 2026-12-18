@@ -267,6 +267,7 @@ export function AppShell({
                   <button
                     key={item.id}
                     type="button"
+                    className="nf-nav-item"
                     onClick={() => handleNavClick(item.id)}
                     title={sidebarCollapsed ? item.label : undefined}
                     style={{
@@ -281,8 +282,7 @@ export function AppShell({
                       fontSize: 13,
                       fontWeight: isActive ? 700 : 500,
                       background: isActive ? 'var(--accent-blue-soft)' : 'transparent',
-                      color: isActive ? 'var(--accent-blue)' : 'var(--text-secondary)',
-                      transition: 'background 0.15s ease, color 0.15s ease'
+                      color: isActive ? 'var(--accent-blue)' : 'var(--text-secondary)'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -328,7 +328,13 @@ export function AppShell({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
                 <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>Live Sensors</span>
                 <span className={`nf-badge ${simRunning ? 'nf-badge-success' : 'nf-badge-neutral'}`}>
-                  {simRunning && <span className="nf-live-dot" />}
+                  {simRunning && (
+                    <span className="nf-eq-bars" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  )}
                   {simRunning ? 'On' : 'Off'}
                 </span>
               </div>
@@ -508,7 +514,9 @@ export function AppShell({
                 style={{ padding: '7px 9px', position: 'relative' }}
                 title="Alerts & Notifications"
               >
-                <Bell size={16} />
+                <span className={unreadAlertsCount > 0 ? 'nf-bell-ring' : undefined}>
+                  <Bell size={16} />
+                </span>
                 {unreadAlertsCount > 0 && (
                   <span
                     style={{

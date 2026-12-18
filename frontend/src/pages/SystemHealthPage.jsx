@@ -68,7 +68,7 @@ export function SystemHealthPage({ wsConnected, notify }) {
       </div>
 
       {/* Primary Service Health Indicators */}
-      <div className="nf-grid-kpis">
+      <div className="nf-grid-kpis nf-stagger-grid">
         <HealthCard
           icon={Cpu}
           title="Backend API"
@@ -116,7 +116,7 @@ export function SystemHealthPage({ wsConnected, notify }) {
       </div>
 
       {/* Detailed Database & Ingestion Metrics */}
-      <div className="nf-grid-2">
+      <div className="nf-grid-2 nf-stagger-grid">
         <div className="nf-card" style={{ padding: 18 }}>
           <h3 style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 700 }}>
             MongoDB Time-Series Storage Statistics

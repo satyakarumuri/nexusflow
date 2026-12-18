@@ -46,6 +46,7 @@ export function NodePalette({ onAddNode, onLoadPreset }) {
             {group.items.map((item) => (
               <div
                 key={item.type}
+                className="nf-palette-item"
                 draggable
                 onDragStart={(e) => handleDragStart(e, item)}
                 style={{
