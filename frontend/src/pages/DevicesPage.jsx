@@ -11,6 +11,7 @@ import {
 import { Cpu, Plus, Search, Trash2, X, Eye } from 'lucide-react';
 import { api } from '../api/client';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { Machine3DViewer } from '../components/Machine3DViewer';
 
 const DEVICE_TYPES = [
   'steam-turbine',
@@ -325,21 +326,30 @@ export function DevicesPage({ devices = [], onRefreshDevices, notify, preselecte
             <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
               Loading device telemetry history...
             </div>
-          ) : historyChart.length === 0 ? (
-            <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', background: 'var(--bg-elevated)', borderRadius: 8 }}>
-              No telemetry samples stored for <span className="mono">{detailDeviceId}</span> yet.
-            </div>
           ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <AreaChart data={historyChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="time" stroke="var(--text-muted)" tick={{ fontSize: 11 }} />
-                <YAxis stroke="var(--text-muted)" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
-                <Tooltip contentStyle={{ background: 'var(--bg-panel)', border: '1px solid var(--border-strong)', borderRadius: 8, fontSize: 12 }} />
-                <Area type="monotone" dataKey="temperature" stroke="#2563eb" fill="rgba(37, 99, 235, 0.14)" strokeWidth={2} isAnimationActive={false} />
-                <Area type="monotone" dataKey="pressure" stroke="#7c3aed" fill="rgba(124, 58, 237, 0.08)" strokeWidth={2} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div className="nf-twin-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(0, 1.5fr)', gap: 16, alignItems: 'stretch' }}>
+              <Machine3DViewer
+                device={detailData?.device || devices.find((d) => d.deviceId === detailDeviceId)}
+                height={260}
+              />
+
+              {historyChart.length === 0 ? (
+                <div style={{ padding: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', background: 'var(--bg-elevated)', borderRadius: 8 }}>
+                  No telemetry samples stored for <span className="mono">{detailDeviceId}</span> yet.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <AreaChart data={historyChart}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                    <XAxis dataKey="time" stroke="var(--text-muted)" tick={{ fontSize: 11 }} />
+                    <YAxis stroke="var(--text-muted)" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
+                    <Tooltip contentStyle={{ background: 'var(--bg-panel)', border: '1px solid var(--border-strong)', borderRadius: 8, fontSize: 12 }} />
+                    <Area type="monotone" dataKey="temperature" stroke="#2563eb" fill="rgba(37, 99, 235, 0.14)" strokeWidth={2} isAnimationActive={false} />
+                    <Area type="monotone" dataKey="pressure" stroke="#7c3aed" fill="rgba(124, 58, 237, 0.08)" strokeWidth={2} isAnimationActive={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
           )}
         </div>
       )}

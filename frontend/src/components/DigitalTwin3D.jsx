@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Cpu, Pause, Play, RotateCcw } from 'lucide-react';
+import { Machine3DViewer } from './Machine3DViewer';
 
 const FLOOR_SLOTS = [
   { left: '14%', top: '18%' },
@@ -283,6 +284,8 @@ export function DigitalTwin3D({ devices = [], onInspectDevice }) {
                 <MetricMini label="Vibration" value={selectedDevice.latestMetrics?.vibration !== undefined ? `${selectedDevice.latestMetrics.vibration} mm/s` : '--'} />
                 <MetricMini label="RPM" value={selectedDevice.latestMetrics?.rpm ?? '--'} />
               </div>
+
+              <Machine3DViewer device={selectedDevice} height={220} />
 
               <button
                 type="button"
